@@ -170,12 +170,6 @@ public sealed class Game
         return _economy.Settle(Dex, _cardValues, _packCards, _completionBonusPerPack);
     }
 
-    public bool TryGrantFreePack()
-    {
-        // 실제 처리 상태와 바구니 수로 무료 예약 조건 판정
-        return _economy.TryGrantFreePack(Dex.SellBasket.Count, IsBusy || Dex.PendingHit.HasValue);
-    }
-
     private void FinishPackIfReady()
     {
         // 마지막 카드와 히트 선택까지 끝나면 다음 예약 시작 허용

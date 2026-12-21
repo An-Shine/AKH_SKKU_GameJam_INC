@@ -47,6 +47,34 @@ public sealed class Economy
 
     public IReadOnlyList<int> Reservations => _reservations.ToArray();
 
+    public decimal IncomeRemainderSeconds { get; private set; }
+
+    public decimal Tick(decimal elapsedSeconds, int registeredCount, PassiveIncomeSpec spec)
+    {
+        // 시간과 기획 표 검사 후 현재 등록 수의 지급 단가 계산
+        if (elapsedSeconds < 0m)
+        {
+            throw new ArgumentOutOfRangeException(nameof(elapsedSeconds));
+        }
+        if (spec == null)
+        {
+            throw new ArgumentNullException(nameof(spec));
+        }
+        decimal perInterval = spec.AmountFor(registeredCount);
+
+        // 완료된 시간만 간격 수로 환산하고 나머지 이월
+        decimal accumulated = IncomeRemainderSeconds + elapsedSeconds;
+        decimal remainder = accumulated % spec.IntervalSeconds;
+        decimal intervals = (accumulated - remainder) / spec.IntervalSeconds;
+        decimal paid = intervals * perInterval;
+        decimal money = Money + paid;
+
+        // 모든 계산 성공 뒤 보유금과 이월 시간만 반영
+        Money = money;
+        IncomeRemainderSeconds = remainder;
+        return paid;
+    }
+
     public void AddRegistrationBonus(decimal bonus)
     {
         // 등록 보너스는 보유금에만 반영
@@ -152,25 +180,6 @@ public sealed class Economy
 
         // 추가 결제 없이 가장 먼저 산 팩 출고
         packIndex = _reservations.Dequeue();
-        return true;
-    }
-
-    public bool TryGrantFreePack(int basketCount, bool isBusy)
-    {
-        // 잘못된 바구니 수 거부
-        if (basketCount < 0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(basketCount));
-        }
-
-        // 유휴 상태의 잔액 부족과 빈 바구니 및 빈 예약만 허용
-        if (isBusy || Money >= _packPrices[0].Price || basketCount > 0 || _reservations.Count > 0)
-        {
-            return false;
-        }
-
-        // 금액 변경 없이 무료 레어 한 개 예약
-        _reservations.Enqueue(0);
         return true;
     }
 

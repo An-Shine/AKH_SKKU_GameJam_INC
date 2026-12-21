@@ -146,22 +146,6 @@ public class GameTests
     }
 
     [Test]
-    public void 분류가_끝난_유휴_상태에서만_무료_팩을_준다()
-    {
-        // 준비: 잔액이 없고 신규 제로가치 카드만 있는 팩
-        var game = Create(money: 1m, unique: true);
-        game.TryBuy(0);
-        game.TryStartNextPack();
-        bool busyGrant = game.TryGrantFreePack();
-        // 실행: 분류 후 무료 팩 요청
-        ProcessFive(game);
-        bool idleGrant = game.TryGrantFreePack();
-        bool again = game.TryGrantFreePack();
-        // 확인: 유휴 한 번만 지급
-        Assert.That((busyGrant, idleGrant, again, game.Money, game.Reservations.Count), Is.EqualTo((false, true, false, 0m, 1)));
-    }
-
-    [Test]
     public void 시작_전_분류는_상태를_바꾸지_않는다()
     {
         // 준비: 빈 테이블
