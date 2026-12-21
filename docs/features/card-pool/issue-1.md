@@ -1,7 +1,7 @@
 # 이슈 1. rarity를 등급으로 바꾸기
 
 - 기준: [issues.md](issues.md) 이슈 1
-- 상태: RED 확인
+- 상태: GREEN 확인
 - 테스트 파일: Assets/02_Scripts/Tests/Editor/CardPool/GradeTableTests.cs
 
 ## 시그니처
@@ -44,23 +44,23 @@ public sealed class GradeTable
 
 ### GradeTable
 
-- [ ] [정상] GradeTable.TryGetGrade — 기본 등급 표에서 "Common"을 찾으면 true와 등급 1이다 (AC-1)
-- [ ] [정상] GradeTable.TryGetGrade — 기본 등급 표에서 "Special illustration rare"를 찾으면 true와 등급 8이다 (AC-2)
-- [ ] [예외] GradeTable.TryGetGrade — 기본 등급 표에서 "ACE SPEC Rare"를 찾으면 false와 등급 0이다 (AC-3)
-- [ ] [경계] GradeTable.TryGetGrade — 기본 등급 표에서 소문자 "common"을 찾으면 false다 (AC-4)
-- [ ] [경계] GradeTable.TryGetGrade — 기본 등급 표에서 숫자 글자 "1"을 찾으면 false다 (AC-5)
-- [ ] [경계] GradeTable.TryGetGrade — 기본 등급 표에서 뒤에 공백이 붙은 "Common "을 찾으면 false다 (추가)
-- [ ] [예외] GradeTable.TryGetGrade — 기본 등급 표에서 null을 찾으면 false와 등급 0이다 (추가)
-- [ ] [경계] GradeTable.TryGetGrade — 줄이 없는 빈 표에서 "Common"을 찾으면 false다 (추가)
-- [ ] [예외] GradeTable 생성자 — specs가 null이면 ArgumentNullException이다 (추가)
-- [ ] [예외] GradeTable 생성자 — "Common"이 등급 1과 등급 2로 두 줄이면 ArgumentException이다 (추가)
+- [x] [정상] GradeTable.TryGetGrade — 기본 등급 표에서 "Common"을 찾으면 true와 등급 1이다 (AC-1)
+- [x] [정상] GradeTable.TryGetGrade — 기본 등급 표에서 "Special illustration rare"를 찾으면 true와 등급 8이다 (AC-2)
+- [x] [예외] GradeTable.TryGetGrade — 기본 등급 표에서 "ACE SPEC Rare"를 찾으면 false와 등급 0이다 (AC-3)
+- [x] [경계] GradeTable.TryGetGrade — 기본 등급 표에서 소문자 "common"을 찾으면 false다 (AC-4)
+- [x] [경계] GradeTable.TryGetGrade — 기본 등급 표에서 숫자 글자 "1"을 찾으면 false다 (AC-5)
+- [x] [경계] GradeTable.TryGetGrade — 기본 등급 표에서 뒤에 공백이 붙은 "Common "을 찾으면 false다 (추가)
+- [x] [예외] GradeTable.TryGetGrade — 기본 등급 표에서 null을 찾으면 false와 등급 0이다 (추가)
+- [x] [경계] GradeTable.TryGetGrade — 줄이 없는 빈 표에서 "Common"을 찾으면 false다 (추가)
+- [x] [예외] GradeTable 생성자 — specs가 null이면 ArgumentNullException이다 (추가)
+- [x] [예외] GradeTable 생성자 — "Common"이 등급 1과 등급 2로 두 줄이면 ArgumentException이다 (추가)
 
 ### GradeSpec
 
-- [ ] [경계] GradeSpec 생성자 — 등급 1, "Common"이면 Grade가 1이다 (추가)
-- [ ] [예외] GradeSpec 생성자 — 등급 0이면 ArgumentOutOfRangeException이다 (추가)
-- [ ] [예외] GradeSpec 생성자 — rarity가 빈 글자면 ArgumentException이다 (추가)
-- [ ] [예외] GradeSpec 생성자 — rarity가 null이면 ArgumentException이다 (추가)
+- [x] [경계] GradeSpec 생성자 — 등급 1, "Common"이면 Grade가 1이다 (추가)
+- [x] [예외] GradeSpec 생성자 — 등급 0이면 ArgumentOutOfRangeException이다 (추가)
+- [x] [예외] GradeSpec 생성자 — rarity가 빈 글자면 ArgumentException이다 (추가)
+- [x] [예외] GradeSpec 생성자 — rarity가 null이면 ArgumentException이다 (추가)
 
 ## 완료 조건 대조
 
