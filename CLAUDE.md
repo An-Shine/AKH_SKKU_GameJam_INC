@@ -107,7 +107,9 @@ Unity에서 더 지키는 것:
 
 ## 테스트 실행
 
+- 테스트 전에 재컴파일한다. `unity command script recompile --result-only`로 시작하고, `unity command script recompile_status --result-only`의 `status`가 `completed`·`up_to_date`·`idle`이 될 때까지 조회한다. `failed`나 `compilationFailed`가 `true`면 `errors`를 먼저 고친다. 재컴파일하지 않으면 예전 빌드로 테스트한다. (`--wait`는 `com.unity.pipeline` 1.0.1에서 동작하지 않는다)
 - `unity command test run editor --detach`로 job ID를 받고, `unity job status <job-id> --json`으로 결과를 읽는다. `--detach` 없이 기다리면 시간 초과로 끝날 수 있다.
 - 판정은 `data.state`로 한다. `completed`면 통과, `failed`면 실패다. 맨 위 `success`는 테스트가 실패해도 `true`라서 판정에 쓰지 않는다.
 - 실패한 테스트는 `data.result[]` 가운데 `status`가 `Failed`인 항목의 `fullName`과 `message`로 읽는다. 개수 필드는 따로 없다.
-- `data.state`가 `failed`이고 `data.error`나 `data.errorDetails`에 `No EditMode tests found`가 있으면 테스트가 0개라는 뜻이다. 실패로 보지 않는다.
+- `data.state`가 `failed`이고 `data.errorDetails`에 `No EditMode tests found`가 있으면 테스트가 0개라는 뜻이다. 실패로 보지 않는다.
+- Stop 훅(`.claude/hooks/stop-tests.ps1`)이 대화를 끝낼 때 Core·Data·Tests에 커밋 안 된 변경이 있으면 이 규칙대로 재컴파일과 테스트를 돌린다. 훅이 실패를 돌려주면 그 테스트나 컴파일 오류를 고친 뒤 다시 끝낸다.
