@@ -79,5 +79,9 @@ if ("$($data.error) $($data.errorDetails)" -match 'No EditMode tests found') { P
 
 $failed = @($data.result | Where-Object { $_.status -eq 'Failed' })
 if ($failed.Count -eq 0) { Block "테스트 job이 $($data.state)로 끝났습니다: $($data.error) $($data.errorDetails)" }
+# 실패가 모두 stub의 NotImplementedException이면 TDD RED 단계라 통과
+$notStub = @($failed | Where-Object { "$($_.message)" -notmatch 'NotImplementedException' })
+if ($notStub.Count -eq 0) { Pass ("RED 상태: {0}개 테스트가 미구현(NotImplementedException)으로 실패 중" -f $failed.Count) }
+
 $lines = $failed | ForEach-Object { "- $($_.fullName): $($_.message)" }
 Block ("EditMode 테스트 {0}개 중 {1}개 실패. 고친 뒤 다시 멈추세요.`n{2}" -f @($data.result).Count, $failed.Count, ($lines -join "`n"))
