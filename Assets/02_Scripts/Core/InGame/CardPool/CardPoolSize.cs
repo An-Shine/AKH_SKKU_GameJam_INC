@@ -15,26 +15,10 @@ public sealed class CardPoolSize
             throw new ArgumentNullException(nameof(packs));
         }
 
+        // 팩마다 등급별 합계에 더하기
         foreach (var pack in packs)
         {
-            // 빈 팩 줄 거부
-            if (pack == null)
-            {
-                throw new ArgumentException("팩 목록에 null 팩이 있음", nameof(packs));
-            }
-
-            foreach (var entry in pack)
-            {
-                // 음수 수록 종류 수 거부
-                if (entry.Value < 0)
-                {
-                    throw new ArgumentOutOfRangeException(nameof(packs), entry.Value, "수록 종류 수는 0 이상");
-                }
-
-                // 등급별 합계에 더하기
-                _sizeByGrade.TryGetValue(entry.Key, out var sum);
-                _sizeByGrade[entry.Key] = sum + entry.Value;
-            }
+            AddPack(pack);
         }
     }
 
@@ -43,5 +27,28 @@ public sealed class CardPoolSize
         // 어느 팩에도 없는 등급은 0
         _sizeByGrade.TryGetValue(grade, out var size);
         return size;
+    }
+
+    // 팩 하나의 등급별 수록 종류 수를 합계에 더하기
+    private void AddPack(IReadOnlyDictionary<int, int> pack)
+    {
+        // 빈 팩 줄 거부
+        if (pack == null)
+        {
+            throw new ArgumentException("팩 목록에 null 팩이 있음", "packs");
+        }
+
+        foreach (var entry in pack)
+        {
+            // 음수 수록 종류 수 거부
+            if (entry.Value < 0)
+            {
+                throw new ArgumentOutOfRangeException("packs", entry.Value, "수록 종류 수는 0 이상");
+            }
+
+            // 등급별 합계에 더하기
+            _sizeByGrade.TryGetValue(entry.Key, out var sum);
+            _sizeByGrade[entry.Key] = sum + entry.Value;
+        }
     }
 }
