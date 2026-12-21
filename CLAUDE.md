@@ -83,7 +83,7 @@ Unity에서 더 지키는 것:
 
 ## TDD 이슈 사이클
 
-`docs/features/{기능}/issues.md`의 이슈는 한 이슈씩 이 순서로 만든다. N은 이슈 번호다. 이슈 하나는 Core 동작 하나다(예: "중복 카드는 바구니에 들어간다").
+`docs/features/{기능}/issues.md`의 이슈는 한 이슈씩 이 순서로 만든다. 이슈 양식은 `docs/features/README.md`를 따른다. N은 이슈 번호다. 이슈 하나는 Core 동작 하나다(예: "중복 카드는 바구니에 들어간다").
 
 1. `/test-scenarios N`: 시그니처와 테스트 시나리오를 정한다 (Skill)
 
