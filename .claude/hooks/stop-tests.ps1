@@ -37,6 +37,17 @@ if ($hookInput -and $hookInput.stop_hook_active) { Pass $null }
 $changed = git status --porcelain -- Assets/02_Scripts/Core Assets/02_Scripts/Data Assets/02_Scripts/Tests
 if (-not $changed) { Pass $null }
 
+# ②-1 Orca 워커가 작업 중이면 통과 (에디터 하나를 같이 쓰면 테스트 job이 멈춤)
+$orca = if ($env:ORCA_CLI_COMMAND) { $env:ORCA_CLI_COMMAND } else { "$env:LOCALAPPDATA\Programs\orca\resources\bin\orca.exe" }
+if (Test-Path $orca) {
+    try {
+        $tasks = (& $orca orchestration task-list --json 2>$null | Out-String | ConvertFrom-Json).result.tasks
+        $done = @('completed', 'failed', 'cancelled', 'canceled', 'abandoned')
+        $active = @($tasks | Where-Object { $_.dispatchId -and $_.status -notin $done })
+        if ($active.Count -gt 0) { Pass ("Orca 워커 작업 중이라 테스트를 건너뜀: {0}" -f (($active | ForEach-Object { $_.title }) -join ', ')) }
+    } catch { }
+}
+
 # ③ 에디터가 연결되지 않으면 알리고 통과
 $status = Invoke-UnityJson @('status', '--json')
 $editor = $null
