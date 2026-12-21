@@ -48,6 +48,25 @@ public static class PackOpener
         return opened;
     }
 
+    // 기획 표의 팩 순서와 저장된 확정 사용 여부로 튜토리얼 히트 적용
+    public static IReadOnlyList<OpenedCard> Open(PackSlots slots, PackCardList cards, decimal hitChance, IRandomSource random, int packOrder, int tutorialHitPackOrder, bool tutorialHitUsed, out bool tutorialHitConsumed)
+    {
+        // 강제 확정으로 가려질 수 있는 입력 확률 범위 검사
+        tutorialHitConsumed = false;
+        if (hitChance < 0m || hitChance > 1m)
+        {
+            throw new ArgumentOutOfRangeException(nameof(hitChance), hitChance, "히트 확률은 0~1");
+        }
+
+        // 설정된 대상 팩의 미사용 확정만 히트 확률 1로 적용
+        var forceHit = packOrder == tutorialHitPackOrder && !tutorialHitUsed;
+        var opened = Open(slots, cards, forceHit ? 1m : hitChance, random);
+
+        // 개봉 성공 뒤 이번 호출의 확정 소비 알림
+        tutorialHitConsumed = forceHit;
+        return opened;
+    }
+
     // 그 등급 수록 카드 하나 뽑기
     private static CardCandidate PickCard(PackCardList cards, int grade, IRandomSource random)
     {
