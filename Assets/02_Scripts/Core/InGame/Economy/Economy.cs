@@ -155,6 +155,25 @@ public sealed class Economy
         return true;
     }
 
+    public bool TryGrantFreePack(int basketCount, bool isBusy)
+    {
+        // 잘못된 바구니 수 거부
+        if (basketCount < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(basketCount));
+        }
+
+        // 유휴 상태의 잔액 부족과 빈 바구니 및 빈 예약만 허용
+        if (isBusy || Money >= _packPrices[0].Price || basketCount > 0 || _reservations.Count > 0)
+        {
+            return false;
+        }
+
+        // 금액 변경 없이 무료 레어 한 개 예약
+        _reservations.Enqueue(0);
+        return true;
+    }
+
     private void ValidatePackIndex(int packIndex)
     {
         // 팩 목록 범위 검사
