@@ -40,7 +40,8 @@ Core의 `Game`은 게임 상태와 동작을, View의 `GameRunner`는 조립과 
 
 ## 파일 자리
 
-- 스크립트는 `Assets/Scripts/{Core,Data,View}`, 테스트는 `Assets/Scripts/Tests/Editor`에 둔다. 계층 안에서 인게임과 아웃게임을 나눈다(`Core/InGame`, `Data/OutGame` 등).
+- 스크립트는 `Assets/02_Scripts/{Core,Data,View}`, 테스트는 `Assets/02_Scripts/Tests/Editor`에 둔다. 계층 안에서 인게임과 아웃게임을 나눈다(`Core/InGame`, `Data/OutGame` 등).
+씬은 Assets/01_Scenes/GameScene.unity에 둔다.
 - 기획·설계는 `docs/`, 기능별 이슈는 `docs/features/{기능}/`에 둔다. 서버 테이블·RLS는 `supabase/migrations/`, Edge Function은 `supabase/functions/`에 둔다.
 - 하네스는 `.claude/` 아래 `settings.json`, `hooks/`, `skills/`, `agents/ac-verifier.md`에 둔다. 커밋 검사는 `.husky/`, `dotnet-tools.json`, `Tools/Lint/Lint.csproj`에 둔다.
 - Core는 규칙·게임 상태와 동작·저장소 인터페이스를, Data는 외부 데이터 연결과 저장 구현을, View는 화면·연출과 `GameRunner`를 맡는다. 참조 방향은 View → Core ← Data이며 View는 조립을 위해 Data도 참조한다. Core는 asmdef의 `noEngineReferences`로 Unity 의존성을 막고 동기 코드로 작성한다. 난수는 Core 밖에서 넣고, 비동기는 Data와 View에서 처리한다. `GameRunner`에서 `new`로 조립한다.

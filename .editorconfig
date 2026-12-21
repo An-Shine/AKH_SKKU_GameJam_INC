@@ -1,7 +1,7 @@
 root = true
 
-# 게임 코드(Assets/Scripts)에만 적용한다
-[Assets/Scripts/**.cs]
+# 게임 코드(Assets/02_Scripts)에만 적용한다
+[Assets/02_Scripts/**.cs]
 
 #### 들여쓰기 / 중괄호 ####
 
