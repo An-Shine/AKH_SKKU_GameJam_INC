@@ -1,0 +1,80 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## 게임
+
+3일 게임잼용 포켓몬 카드팩 개봉 인크리멘탈 게임이다. 팩을 사서 뜯고, 나온 카드를 팔아 더 비싼 팩을 해금한다. 판매 엔딩 기준 플레이 시간 목표는 15~20분이다.
+
+- Unity `6000.3.22f1`을 쓴다.
+- 기준 해상도는 1920×1080(FHD), 가로다.
+- WebGL 빌드를 itch.io에 올려 브라우저에서 실행한다.
+
+## 범위
+
+- 만드는 것: 팩 구매와 5장 개봉, 신규 카드 도감 등록과 중복 카드 판매 바구니 분류, 정산, 누적 판매액에 따른 상위 팩 해금, 판매·도감 엔딩 중 하나 달성 시 게임 클리어, 클리어 뒤 게임 종료 또는 무한 모드 선택. 성장 축은 상위 팩 해금, 히트 카드 보관으로 오르는 팩별 히트 확률, 팩 완성으로 오르는 전체 판매 보너스다.
+- 만들지 않는 것: 감정 시스템, 팩 레벨/XP, 개봉 품질 보너스, 박스(대량 구매) 탭, 할인 이벤트, 한글판 카드 이미지, 이메일 확인 메일과 비밀번호 찾기, 엔딩 크레딧, 자체 서버(FastAPI).
+- 요청에 없는 기능은 추가하지 않는다. 요청 범위 밖 파일은 고치지 않는다.
+- 상세 규칙과 수치는 `docs/기획서.md`, 설계는 `docs/구조설계.md`를 따른다.
+
+## 용어
+
+| 기획의 말 | 코드 이름 |
+| --- | --- |
+| 팩 | Pack |
+| 등급 | Grade |
+| 카드풀 | CardPool |
+| 도감 | Dex |
+| 판매 바구니 | SellBasket |
+| 정산 | Settle |
+| 누적 판매액 | TotalSales |
+| 히트 카드 | Hit |
+| 보관 | Keep |
+| 구매 예약 | Reservation |
+| 자동 처리 | AutoProcess |
+| 게임 클리어 | GameClear |
+| 세이브 | Save |
+| 기획 표 | Spec |
+
+Core의 `Game`은 게임 상태와 동작을, View의 `GameRunner`는 조립과 자동 처리 타이밍을 맡는다. Core의 저장소 인터페이스는 카드 데이터 `ICardSource`, 기획 표 `ISpecSource`, 세이브 `ISaveStorage`, 랭킹 `IRanking`이다.
+
+## 파일 자리
+
+- 스크립트는 `Assets/Scripts/{Core,Data,View}`, 테스트는 `Assets/Scripts/Tests/Editor`에 둔다. 계층 안에서 인게임과 아웃게임을 나눈다(`Core/InGame`, `Data/OutGame` 등).
+- 기획·설계는 `docs/`, 기능별 이슈는 `docs/features/{기능}/`에 둔다. 서버 테이블·RLS는 `supabase/migrations/`, Edge Function은 `supabase/functions/`에 둔다.
+- 하네스는 `.claude/` 아래 `settings.json`, `hooks/`, `skills/`, `agents/ac-verifier.md`에 둔다. 커밋 검사는 `.husky/`, `dotnet-tools.json`, `Tools/Lint/Lint.csproj`에 둔다.
+- Core는 규칙·게임 상태와 동작·저장소 인터페이스를, Data는 외부 데이터 연결과 저장 구현을, View는 화면·연출과 `GameRunner`를 맡는다. 참조 방향은 View → Core ← Data이며 View는 조립을 위해 Data도 참조한다. Core는 asmdef의 `noEngineReferences`로 Unity 의존성을 막고 동기 코드로 작성한다. 난수는 Core 밖에서 넣고, 비동기는 Data와 View에서 처리한다. `GameRunner`에서 `new`로 조립한다.
+- Unity가 생성한 파일과 폴더(`*.csproj`, `*.sln`, `Library`, `Temp`, `Logs`, `UserSettings`)는 손으로 고치지 않는다. 씬·프리팹 수정과 에셋 이동은 Unity Editor에서 하고, `.meta` 파일은 에셋과 함께 관리한다.
+
+## Git
+
+- 별도 브랜치를 만들지 않고 `main`에서 바로 커밋한다.
+- 커밋 메시지는 `type: 설명`으로 쓴다. type은 `asset|build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test` 중 하나다.
+- 커밋 본문에는 바뀐 점을 항목으로 적는다. pre-commit lint와 commit-msg 형식 검사 훅을 통과시킨다.
+
+## UI
+
+- uGUI + TextMeshPro, 비동기와 연출에는 UniTask + DOTween을 쓴다.
+- 한글 폰트는 쓰는 글자만 골라 정적 SDF 아틀라스로 굽는다. UI 문구나 닉네임 목록을 바꾸면 아틀라스를 다시 굽는다(`docs/구조설계.md` 11장).
+
+## 코드 규칙
+
+Microsoft .NET 코딩 컨벤션을 따른다.
+
+| 대상 | 규칙 | 예 |
+| --- | --- | --- |
+| 클래스·메서드·프로퍼티·이벤트 | PascalCase | Capybara, Hit, ClickPower |
+| private 필드 | _camelCase | _clickPower |
+| 매개변수·지역 변수 | camelCase | damage |
+| const·static readonly | PascalCase | MaxLevel |
+| 인터페이스 | I + PascalCase | IFeedback |
+| 들여쓰기 | 공백 4칸 | |
+| 중괄호 | 새 줄에서 연다 | |
+
+Unity에서 더 지키는 것:
+
+- 인스펙터로 내보낼 필드는 `[SerializeField] private _camelCase`로 쓴다. public 필드는 쓰지 않는다.
+- `Awake`, `Update` 같은 Unity 메서드에도 `private`을 적는다.
+- 코드에 한국어 주석을 단다. 클래스 위에는 무엇을 하는 클래스인지 한 줄, 메서드 안에는 단계마다 한 줄을 적는다.
+- 코드를 고친 뒤에는 Console에 컴파일 오류가 없는지 확인한다.
+- C# 파일을 만들거나 고친 뒤에는 `dotnet format Tools/Lint/Lint.csproj --verify-no-changes --severity warn`을 통과시킨다.
