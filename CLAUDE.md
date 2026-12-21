@@ -63,11 +63,11 @@ Microsoft .NET 코딩 컨벤션을 따른다.
 
 | 대상 | 규칙 | 예 |
 | --- | --- | --- |
-| 클래스·메서드·프로퍼티·이벤트 | PascalCase | Capybara, Hit, ClickPower |
-| private 필드 | _camelCase | _clickPower |
-| 매개변수·지역 변수 | camelCase | damage |
-| const·static readonly | PascalCase | MaxLevel |
-| 인터페이스 | I + PascalCase | IFeedback |
+| 클래스·메서드·프로퍼티·이벤트 | PascalCase | Pack, Settle, TotalSales |
+| private 필드 | _camelCase | _totalSales |
+| 매개변수·지역 변수 | camelCase | roll |
+| const·static readonly | PascalCase | CardsPerPack |
+| 인터페이스 | I + PascalCase | ICardSource |
 | 들여쓰기 | 공백 4칸 | |
 | 중괄호 | 새 줄에서 연다 | |
 
