@@ -10,7 +10,7 @@ public sealed class GameProgress
     public bool DexEndingAchieved { get; private set; }
     public bool HasCleared { get; private set; }
     public GameMode Mode { get; private set; } = GameMode.Playing;
-    public bool CanPlay => Mode == GameMode.Playing || Mode == GameMode.Infinite;
+    public bool CanPlay => Mode == GameMode.Playing;
 
     public bool Evaluate(decimal totalSales, bool dexComplete)
     {
@@ -36,43 +36,10 @@ public sealed class GameProgress
         if (isIdle && !HasCleared && (SalesEndingAchieved || DexEndingAchieved))
         {
             HasCleared = true;
-            Mode = GameMode.ClearChoice;
+            Mode = GameMode.Ended;
             return true;
         }
         return false;
-    }
-
-    public bool TryChooseInfiniteMode()
-    {
-        // 클리어 선택 대기에서만 같은 판의 무한 진행 허용
-        if (Mode != GameMode.ClearChoice)
-        {
-            return false;
-        }
-        Mode = GameMode.Infinite;
-        return true;
-    }
-
-    public bool TryEndGame()
-    {
-        // 클리어 선택 대기에서만 게임 종료 허용
-        if (Mode != GameMode.ClearChoice)
-        {
-            return false;
-        }
-        Mode = GameMode.Ended;
-        return true;
-    }
-
-    public bool TryResume()
-    {
-        // 종료한 클리어 판을 무한 모드로 이어하기
-        if (Mode != GameMode.Ended)
-        {
-            return false;
-        }
-        Mode = GameMode.Infinite;
-        return true;
     }
 
     public GameProgress(PackPrice autoProcessPack, decimal salesEndingAmount)

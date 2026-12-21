@@ -2,7 +2,7 @@
 using System.Collections.Generic;
 using NUnit.Framework;
 
-// 실제 정산과 도감 및 개봉에 연결한 클리어 정지와 재개 검증
+// 실제 정산과 도감 및 개봉에 연결한 클리어 종료 검증
 public class GameProgressIntegrationTests
 {
     private sealed class FixedRandom : IRandomSource
@@ -89,8 +89,8 @@ public class GameProgressIntegrationTests
     {
         // 준비 및 실행: 실제 구매와 정산
         var game = SalesClear();
-        // 확인: 판매 엔딩 선택 대기
-        Assert.That((game.Progress.SalesEndingAchieved, game.Progress.DexEndingAchieved, game.Progress.HasCleared, game.Progress.Mode, game.CanPlay, game.IsBusy, game.Dex.PendingHit.HasValue), Is.EqualTo((true, false, true, GameMode.ClearChoice, false, false, false)));
+        // 확인: 판매 엔딩으로 종료
+        Assert.That((game.Progress.SalesEndingAchieved, game.Progress.DexEndingAchieved, game.Progress.HasCleared, game.Progress.Mode, game.CanPlay, game.IsBusy, game.Dex.PendingHit.HasValue), Is.EqualTo((true, false, true, GameMode.Ended, false, false, false)));
     }
 
     [Test]
@@ -104,11 +104,11 @@ public class GameProgressIntegrationTests
         ProcessFive(game);
         bool resolved = game.TryResolveHit(true);
         // 확인: 팩별 수록 수를 중복 합산하지 않는 완성
-        Assert.That((resolved, game.Dex.RegisteredIds.Count, game.Progress.DexEndingAchieved, game.Progress.Mode, game.IsBusy, game.Dex.PendingHit.HasValue), Is.EqualTo((true, 2, true, GameMode.ClearChoice, false, false)));
+        Assert.That((resolved, game.Dex.RegisteredIds.Count, game.Progress.DexEndingAchieved, game.Progress.Mode, game.IsBusy, game.Dex.PendingHit.HasValue), Is.EqualTo((true, 2, true, GameMode.Ended, false, false)));
     }
 
     [Test]
-    public void 히트_선택_완료_후_클리어하고_무한_모드로_예약을_이어간다()
+    public void 히트_선택_완료_후_클리어하고_남은_예약은_개봉하지_않는다()
     {
         // 준비: 마지막 히트로 도감 조건만 충족
         var game = Create(random: new FixedRandom { HitRoll = 0 });
@@ -117,28 +117,14 @@ public class GameProgressIntegrationTests
         game.TryStartNextPack();
         ProcessFive(game);
         var before = (game.Progress.Mode, game.Progress.HasCleared, game.Progress.DexEndingAchieved, game.IsBusy, game.Dex.PendingHit.HasValue);
-        bool premature = game.TryChooseInfiniteMode();
-        // 실행: 히트 선택을 끝내 클리어한 뒤 예약 재개
+        // 실행: 히트 선택을 끝내 클리어한 뒤 예약 개봉 시도
         bool resolved = game.TryResolveHit(true);
         var cleared = (game.Progress.Mode, game.IsBusy, game.Dex.PendingHit.HasValue, game.Reservations.Count);
-        bool chosen = game.TryChooseInfiniteMode();
         bool started = game.TryStartNextPack();
-        // 확인: 히트 선택과 클리어 시점 분리 및 예약 보존
-        Assert.That((before, premature, resolved, cleared, chosen, started, game.Dex.KeptCount(0), game.Progress.Mode, game.Reservations.Count), Is.EqualTo(((GameMode.Playing, false, true, true, true), false, true, (GameMode.ClearChoice, false, false, 1), true, true, 1, GameMode.Infinite, 0)));
+        // 확인: 히트 선택과 클리어 시점 분리 및 예약 유지
+        Assert.That((before, resolved, cleared, started, game.Dex.KeptCount(0), game.Progress.Mode, game.Reservations.Count), Is.EqualTo(((GameMode.Playing, false, true, true, true), true, (GameMode.Ended, false, false, 1), false, 1, GameMode.Ended, 1)));
     }
 
-    [Test]
-    public void 종료_뒤_이어하기는_같은_판의_무한_모드이다()
-    {
-        // 준비: 판매 클리어 후 종료
-        var game = SalesClear();
-        bool ended = game.TryEndGame();
-        // 실행: 이어하기와 예약 개봉
-        bool resumed = game.TryResume();
-        bool started = game.TryStartNextPack();
-        // 확인: 플래그를 유지한 재개
-        Assert.That((ended, resumed, started, game.Progress.HasCleared, game.Progress.Mode, game.Reservations.Count), Is.EqualTo((true, true, true, true, GameMode.Infinite, 0)));
-    }
 
     [Test]
     public void 개봉_성공_순간_분류_전에_최고_카드를_기록한다()
@@ -165,9 +151,9 @@ public class GameProgressIntegrationTests
     }
 
     [Test]
-    public void 클리어_선택_대기에는_유휴에서_경제와_개봉을_중단한다()
+    public void 클리어_뒤에는_유휴에서_경제와_개봉을_중단한다()
     {
-        // 준비: 선택 대기와 기존 예약 및 이월
+        // 준비: 종료와 기존 예약 및 이월
         var game = SalesClear();
         var before = (game.Money, game.TotalSales, game.Reservations.Count, game.IncomeRemainderSeconds);
         // 실행: 유휴 상태의 경제와 개봉 명령 호출
@@ -176,34 +162,7 @@ public class GameProgressIntegrationTests
         Assert.That((actions, (game.Money, game.TotalSales, game.Reservations.Count, game.IncomeRemainderSeconds), game.IsBusy, game.Dex.PendingHit.HasValue), Is.EqualTo(((false, false, 0m, 0m), before, false, false)));
     }
 
-    [Test]
-    public void 종료_상태도_유휴에서_경제와_개봉을_중단한다()
-    {
-        // 준비: 종료 상태
-        var game = SalesClear();
-        game.TryEndGame();
-        var before = (game.Money, game.TotalSales, game.Reservations.Count, game.IncomeRemainderSeconds);
-        // 실행: 유휴 상태의 경제와 개봉 명령 호출
-        var actions = (game.TryBuy(0), game.TryStartNextPack(), game.Settle(), game.Tick(10m, Income()));
-        // 확인: 종료 상태와 데이터 유지
-        Assert.That((actions, (game.Money, game.TotalSales, game.Reservations.Count, game.IncomeRemainderSeconds), game.Progress.Mode, game.IsBusy, game.Dex.PendingHit.HasValue), Is.EqualTo(((false, false, 0m, 0m), before, GameMode.Ended, false, false)));
-    }
 
-    [Test]
-    public void 무한_모드의_남은_엔딩은_재선택을_띄우지_않는다()
-    {
-        // 준비: 도감 엔딩 뒤 무한 선택
-        var game = Create(3m, new FixedRandom { HitRoll = 0 });
-        game.TryBuy(0);
-        game.TryStartNextPack();
-        ProcessFive(game);
-        game.TryResolveHit(true);
-        game.TryChooseInfiniteMode();
-        // 실행: 남은 판매 엔딩 달성
-        game.Settle();
-        // 확인: 두 엔딩을 기록해도 선택 대기로 돌아가지 않음
-        Assert.That((game.Progress.DexEndingAchieved, game.Progress.SalesEndingAchieved, game.Progress.Mode, game.CanPlay, game.IsBusy, game.Dex.PendingHit.HasValue), Is.EqualTo((true, true, GameMode.Infinite, true, false, false)));
-    }
 
     [Test]
     public void 자동_팩_인덱스_음수는_예외이다()
@@ -224,13 +183,13 @@ public class GameProgressIntegrationTests
     [Test]
     public void 정지_중에도_음수_시간_예외_계약을_지킨다()
     {
-        // 준비: 선택 대기
+        // 준비: 종료 상태
         var game = SalesClear();
         decimal money = game.Money;
         // 실행: 음수 시간 수집
         var error = Assert.Catch(() => game.Tick(-1m, Income()));
         // 확인: 예외와 상태 유지
-        Assert.That((error.GetType(), game.Money, game.IncomeRemainderSeconds, game.Progress.Mode), Is.EqualTo((typeof(ArgumentOutOfRangeException), money, 7m, GameMode.ClearChoice)));
+        Assert.That((error.GetType(), game.Money, game.IncomeRemainderSeconds, game.Progress.Mode), Is.EqualTo((typeof(ArgumentOutOfRangeException), money, 7m, GameMode.Ended)));
     }
 
     [Test]
@@ -269,7 +228,7 @@ public class GameProgressIntegrationTests
         bool fourthCard = game.TryProcessNextCard();
         bool lastCard = game.TryProcessNextCard();
         // 확인: 달성 기록은 먼저 보존하고 마지막 처리에서 클리어
-        Assert.That((before, secondCard, thirdCard, fourthCard, lastCard, game.NextCardIndex, game.IsBusy, game.Progress.Mode, game.Dex.SellBasket.Count), Is.EqualTo(((GameMode.Playing, false, true, 1), true, true, true, true, 5, false, GameMode.ClearChoice, 7)));
+        Assert.That((before, secondCard, thirdCard, fourthCard, lastCard, game.NextCardIndex, game.IsBusy, game.Progress.Mode, game.Dex.SellBasket.Count), Is.EqualTo(((GameMode.Playing, false, true, 1), true, true, true, true, 5, false, GameMode.Ended, 7)));
     }
 
     [Test]
@@ -289,7 +248,7 @@ public class GameProgressIntegrationTests
         var justBeforeLast = (game.Progress.Mode, game.Progress.HasCleared, game.NextCardIndex);
         bool last = game.TryProcessNextCard();
         // 확인: 이미 달성한 판매 엔딩으로 마지막 카드 뒤 클리어
-        Assert.That((paid, before, fourth, justBeforeLast, last, game.Progress.Mode, game.Progress.SalesEndingAchieved, game.Progress.DexEndingAchieved, game.IsBusy), Is.EqualTo((2m, (GameMode.Playing, true, false, true, 3), true, (GameMode.Playing, false, 4), true, GameMode.ClearChoice, true, false, false)));
+        Assert.That((paid, before, fourth, justBeforeLast, last, game.Progress.Mode, game.Progress.SalesEndingAchieved, game.Progress.DexEndingAchieved, game.IsBusy), Is.EqualTo((2m, (GameMode.Playing, true, false, true, 3), true, (GameMode.Playing, false, 4), true, GameMode.Ended, true, false, false)));
     }
 
     [Test]
@@ -308,6 +267,6 @@ public class GameProgressIntegrationTests
         bool again = game.TryResolveHit(false);
         bool notifyAgain = game.Progress.Evaluate(game.TotalSales, true, true);
         // 확인: 두 플래그는 보존하고 마지막 선택 뒤 한 번만 알림
-        Assert.That((before, paid, both, resolved, again, notifyAgain, game.Progress.Mode, game.Progress.HasCleared, game.IsBusy, game.Dex.PendingHit.HasValue), Is.EqualTo(((GameMode.Playing, true, false, true), 3.9m, (GameMode.Playing, true, true, false), true, false, false, GameMode.ClearChoice, true, false, false)));
+        Assert.That((before, paid, both, resolved, again, notifyAgain, game.Progress.Mode, game.Progress.HasCleared, game.IsBusy, game.Dex.PendingHit.HasValue), Is.EqualTo(((GameMode.Playing, true, false, true), 3.9m, (GameMode.Playing, true, true, false), true, false, false, GameMode.Ended, true, false, false)));
     }
 }

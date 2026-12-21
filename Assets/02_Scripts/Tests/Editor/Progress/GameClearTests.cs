@@ -1,7 +1,7 @@
 ﻿using System;
 using NUnit.Framework;
 
-// 엔딩 경계와 최초 클리어 및 무한 진행의 알림 억제 검증
+// 엔딩 경계와 최초 클리어 및 종료 상태의 알림 억제 검증
 public class GameClearTests
 {
     private static GameProgress Create()
@@ -21,14 +21,14 @@ public class GameClearTests
     }
 
     [Test]
-    public void 판매액이_목표에_닿으면_선택을_기다린다()
+    public void 판매액이_목표에_닿으면_바로_종료한다()
     {
         // 준비: 판매 목표100
         var progress = Create();
         // 실행: 목표 도달
         bool notify = progress.Evaluate(100m, false);
-        // 확인: 판매 엔딩과 선택 대기
-        Assert.That((notify, progress.HasCleared, progress.SalesEndingAchieved, progress.DexEndingAchieved, progress.Mode, progress.CanPlay), Is.EqualTo((true, true, true, false, GameMode.ClearChoice, false)));
+        // 확인: 판매 엔딩과 종료
+        Assert.That((notify, progress.HasCleared, progress.SalesEndingAchieved, progress.DexEndingAchieved, progress.Mode, progress.CanPlay), Is.EqualTo((true, true, true, false, GameMode.Ended, false)));
     }
 
     [Test]
@@ -54,74 +54,27 @@ public class GameClearTests
     }
 
     [Test]
-    public void 선택_대기_중에는_다시_클리어를_알리지_않는다()
+    public void 종료_뒤에는_다시_클리어를_알리지_않는다()
     {
-        // 준비: 이미 선택 대기
+        // 준비: 이미 종료
         var progress = Create();
         progress.Evaluate(100m, true);
         // 실행: 같은 조건 재평가
         bool notify = progress.Evaluate(100m, true);
         // 확인: 추가 알림 없음
-        Assert.That((notify, progress.Mode), Is.EqualTo((false, GameMode.ClearChoice)));
+        Assert.That((notify, progress.Mode), Is.EqualTo((false, GameMode.Ended)));
     }
 
-    [Test]
-    public void 무한_모드의_다른_엔딩은_알림_없이_기록한다()
-    {
-        // 준비: 판매 클리어 뒤 무한 선택
-        var progress = Create();
-        progress.Evaluate(100m, false);
-        bool chosen = progress.TryChooseInfiniteMode();
-        // 실행: 남은 도감 엔딩 달성
-        bool notify = progress.Evaluate(100m, true);
-        // 확인: 플레이와 플래그 유지 및 알림 억제
-        Assert.That((chosen, notify, progress.SalesEndingAchieved, progress.DexEndingAchieved, progress.Mode, progress.CanPlay), Is.EqualTo((true, false, true, true, GameMode.Infinite, true)));
-    }
 
-    [Test]
-    public void 종료_뒤_이어하면_무한_모드이다()
-    {
-        // 준비: 도감 클리어 뒤 종료
-        var progress = Create();
-        progress.Evaluate(0m, true);
-        bool ended = progress.TryEndGame();
-        // 실행: 이어하기
-        bool resumed = progress.TryResume();
-        // 확인: 새 판 없이 무한 모드
-        Assert.That((ended, resumed, progress.HasCleared, progress.DexEndingAchieved, progress.Mode, progress.CanPlay), Is.EqualTo((true, true, true, true, GameMode.Infinite, true)));
-    }
 
-    [Test]
-    public void 클리어_전_선택은_모두_거부한다()
-    {
-        // 준비: 미완성 판
-        var progress = Create();
-        // 실행: 잘못된 순서
-        var results = (progress.TryChooseInfiniteMode(), progress.TryEndGame(), progress.TryResume());
-        // 확인: 초기 상태 유지
-        Assert.That((results, progress.Mode, progress.HasCleared), Is.EqualTo(((false, false, false), GameMode.Playing, false)));
-    }
 
-    [Test]
-    public void 무한_선택을_반복해도_바뀌지_않는다()
-    {
-        // 준비: 무한 모드
-        var progress = Create();
-        progress.Evaluate(100m, false);
-        progress.TryChooseInfiniteMode();
-        // 실행: 중복 선택
-        var results = (progress.TryChooseInfiniteMode(), progress.TryEndGame(), progress.TryResume());
-        // 확인: 중복 입력 거부
-        Assert.That((results, progress.Mode), Is.EqualTo(((false, false, false), GameMode.Infinite)));
-    }
 
     [Test]
     public void 종료_중에는_새_엔딩을_기록하지_않는다()
     {
-        // 준비: 판매 클리어 뒤 종료
+        // 준비: 판매 클리어로 종료
         var progress = Create();
         progress.Evaluate(100m, false);
-        progress.TryEndGame();
         // 실행: 종료 중 평가
         bool notify = progress.Evaluate(100m, true);
         // 확인: 종료 상태 유지
@@ -183,7 +136,7 @@ public class GameClearTests
         // 실행: 현재 입력과 관계없이 저장한 달성으로 유휴 평가
         bool notify = progress.Evaluate(0m, false, true);
         // 확인: 누적 플래그 기반 클리어
-        Assert.That((notify, progress.SalesEndingAchieved, progress.HasCleared, progress.Mode), Is.EqualTo((true, true, true, GameMode.ClearChoice)));
+        Assert.That((notify, progress.SalesEndingAchieved, progress.HasCleared, progress.Mode), Is.EqualTo((true, true, true, GameMode.Ended)));
     }
 
     [Test]

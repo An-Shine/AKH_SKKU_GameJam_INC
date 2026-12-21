@@ -36,24 +36,6 @@ public sealed class Game
     public bool CanPlay => Progress == null || Progress.CanPlay;
     public bool AutoProcessUnlocked => Progress != null && Progress.IsAutoProcessUnlocked(TotalSales);
 
-    public bool TryChooseInfiniteMode()
-    {
-        // 선택 대기 중인 판의 무한 진행 요청
-        return Progress != null && Progress.TryChooseInfiniteMode();
-    }
-
-    public bool TryEndGame()
-    {
-        // 현재 클리어 판을 보존한 종료 요청
-        return Progress != null && Progress.TryEndGame();
-    }
-
-    public bool TryResume()
-    {
-        // 종료했던 클리어 판의 무한 이어하기 요청
-        return Progress != null && Progress.TryResume();
-    }
-
     public Game(IReadOnlyList<GamePack> packs, IReadOnlyDictionary<string, decimal> cardValues,
         decimal startingMoney, decimal registrationBonusRate, decimal completionBonusPerPack,
         decimal keptHitWeight, int tutorialHitPackIndex, IRandomSource random)
@@ -163,7 +145,7 @@ public sealed class Game
 
     public bool TryBuy(int packIndex)
     {
-        // 클리어 선택과 종료 상태의 결제 중단
+        // 클리어로 종료한 판의 결제 중단
         if (!CanPlay)
         {
             return false;
@@ -239,7 +221,7 @@ public sealed class Game
 
     public decimal Settle()
     {
-        // 선택 대기와 종료 상태에서는 바구니 정산 중단
+        // 클리어로 종료한 판의 바구니 정산 중단
         if (!CanPlay)
         {
             return 0m;
