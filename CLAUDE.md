@@ -80,3 +80,34 @@ Unity에서 더 지키는 것:
 - 코드에 한국어 주석을 단다. 클래스 위에는 무엇을 하는 클래스인지 한 줄, 메서드 안에는 단계마다 한 줄을 적는다.
 - 코드를 고친 뒤에는 Console에 컴파일 오류가 없는지 확인한다.
 - C# 파일을 만들거나 고친 뒤에는 `dotnet format Tools/Lint/Lint.csproj --verify-no-changes --severity warn`을 통과시킨다.
+
+## TDD 이슈 사이클
+
+`docs/features/{기능}/issues.md`의 이슈는 한 이슈씩 이 순서로 만든다. N은 이슈 번호다. 이슈 하나는 Core 동작 하나다(예: "중복 카드는 바구니에 들어간다").
+
+1. `/test-scenarios N`: 시그니처와 테스트 시나리오를 정한다 (Skill)
+
+2. `/tdd-red N`: 실패하는 테스트와 stub을 쓴다 (Skill)
+
+3. `/tdd-green N`: 테스트가 모두 통과하는 만큼만 구현한다 (Skill)
+
+4. 화면 연결: 사람이 한다. Core 이슈에서는 건너뛴다. View는 Core 1~4 기능이 끝난 뒤 몰아서 붙인다
+
+5. `ac-verifier` 에이전트: 완료 조건을 따로 검증한다. 테스트 통과가 완료 조건 충족은 아니다
+
+6. `/tdd-refactor N`: 테스트를 지키며 구조를 고친다. 테스트가 깨지면 바로 되돌린다
+
+7. 커밋
+
+단계마다 사람이 결과를 본다. 사람이 부르지 않은 다음 단계를 스스로 시작하지 않는다. 단, 사람이 `/tdd-auto-loop`로 부르면 그 Skill을 따라 끝까지 진행한다.
+
+- 자율 루프(`/tdd-auto-loop`)는 Core만 돌린다. Data와 View는 루프로 만들지 않는다.
+- 테스트는 EditMode만 쓴다. 이슈 완료 조건은 EditMode 테스트로 확인할 수 있는 것만 적는다.
+- 완료 조건 검증에서 빠진 곳이 나오면 실패하는 테스트부터 더한다(2단계로 돌아간다).
+
+## 테스트 실행
+
+- `unity command test run editor --detach`로 job ID를 받고, `unity job status <job-id> --json`으로 결과를 읽는다. `--detach` 없이 기다리면 시간 초과로 끝날 수 있다.
+- 판정은 `data.state`로 한다. `completed`면 통과, `failed`면 실패다. 맨 위 `success`는 테스트가 실패해도 `true`라서 판정에 쓰지 않는다.
+- 실패한 테스트는 `data.result[]` 가운데 `status`가 `Failed`인 항목의 `fullName`과 `message`로 읽는다. 개수 필드는 따로 없다.
+- `data.state`가 `failed`이고 `data.error`나 `data.errorDetails`에 `No EditMode tests found`가 있으면 테스트가 0개라는 뜻이다. 실패로 보지 않는다.
