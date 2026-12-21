@@ -47,6 +47,79 @@ public sealed class Economy
 
     public IReadOnlyList<int> Reservations => _reservations.ToArray();
 
+    public void AddRegistrationBonus(decimal bonus)
+    {
+        // 등록 보너스는 보유금에만 반영
+        if (bonus < 0m)
+        {
+            throw new ArgumentOutOfRangeException(nameof(bonus));
+        }
+        Money += bonus;
+    }
+
+    public decimal Settle(Dex dex, IReadOnlyDictionary<string, decimal> cardValues, IReadOnlyList<PackCardList> packCards, decimal completionBonusPerPack)
+    {
+        // 정산 전에 입력 목록과 설정 검사
+        if (dex == null)
+        {
+            throw new ArgumentNullException(nameof(dex));
+        }
+        if (cardValues == null)
+        {
+            throw new ArgumentNullException(nameof(cardValues));
+        }
+        if (packCards == null)
+        {
+            throw new ArgumentNullException(nameof(packCards));
+        }
+        if (packCards.Count != _packPrices.Length)
+        {
+            throw new ArgumentException("가격표와 수록 목록 수 불일치", nameof(packCards));
+        }
+        if (completionBonusPerPack < 0m)
+        {
+            throw new ArgumentOutOfRangeException(nameof(completionBonusPerPack));
+        }
+
+        // 팩별 완성 수를 가산 보너스로 합산
+        int completed = 0;
+        foreach (var cards in packCards)
+        {
+            if (cards == null)
+            {
+                throw new ArgumentException("팩 수록 목록 없음", nameof(packCards));
+            }
+            if (dex.IsPackComplete(cards))
+            {
+                completed++;
+            }
+        }
+
+        // 바구니 카드의 값을 모두 확인한 뒤 가치 합산
+        decimal value = 0m;
+        foreach (var card in dex.SellBasket)
+        {
+            if (!cardValues.TryGetValue(card.Card.Id, out decimal cardValue))
+            {
+                throw new ArgumentException("바구니 카드 가격 누락", nameof(cardValues));
+            }
+            if (cardValue < 0m)
+            {
+                throw new ArgumentOutOfRangeException(nameof(cardValues));
+            }
+            value += cardValue;
+        }
+
+        // 최종 합계 반올림과 두 잔액의 범위 확인 후 한 번에 반영
+        decimal amount = Math.Round(value * (1m + completed * completionBonusPerPack), 2, MidpointRounding.AwayFromZero);
+        decimal money = Money + amount;
+        decimal totalSales = TotalSales + amount;
+        Money = money;
+        TotalSales = totalSales;
+        dex.ClearSellBasket();
+        return amount;
+    }
+
     public bool IsUnlocked(int packIndex)
     {
         // 유효 인덱스의 누적 판매액 해금 판정

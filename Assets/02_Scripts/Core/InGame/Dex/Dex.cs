@@ -15,6 +15,12 @@ public sealed class Dex
 
     public IReadOnlyList<OpenedCard> SellBasket => _sellBasket.AsReadOnly();
 
+    public void ClearSellBasket()
+    {
+        // 정산된 바구니만 제거하고 등록과 히트 상태 유지
+        _sellBasket.Clear();
+    }
+
     public OpenedCard? PendingHit => _pendingHit;
 
     public int? PendingHitPackIndex => _pendingHit.HasValue ? _pendingHitPackIndex : (int?)null;
