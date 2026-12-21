@@ -77,7 +77,9 @@ Unity에서 더 지키는 것:
 
 - 인스펙터로 내보낼 필드는 `[SerializeField] private _camelCase`로 쓴다. public 필드는 쓰지 않는다.
 - `Awake`, `Update` 같은 Unity 메서드에도 `private`을 적는다.
-- 코드에 한국어 주석을 단다. 클래스 위에는 무엇을 하는 클래스인지 한 줄, 메서드 안에는 단계마다 한 줄을 적는다.
+- 코드에 한국어 주석을 단다. 클래스 위에는 무엇을 하는 클래스인지 한 줄, 메서드 안에는 단계마다 한 줄을 적는다. 주석은 마침표 없이 명사형으로 끝낸다(`// 등급 표에서 rarity 찾기`).
+- 돈(가격, 보유금, 판매액)은 달러 단위 `decimal`로 다룬다. `float`·`double`은 $0.10 같은 값을 정확히 담지 못해 합계가 어긋난다.
+- 난수는 Core 안에서 만들지 않는다. `System.Random`이나 `UnityEngine.Random`을 Core에서 쓰지 않고, 밖에서 받은 값(`roll` 등)이나 인터페이스로 받는다.
 - 코드를 고친 뒤에는 Console에 컴파일 오류가 없는지 확인한다.
 - C# 파일을 만들거나 고친 뒤에는 `dotnet format Tools/Lint/Lint.csproj --verify-no-changes --severity warn`을 통과시킨다.
 
