@@ -204,7 +204,7 @@ public sealed class Game
     public bool TryProcessNextCard()
     {
         // 대기 히트 또는 처리할 카드가 없으면 입력 중단
-        if (!CanPlay || !IsBusy || Dex.PendingHit.HasValue || NextCardIndex >= ActiveCards.Count)
+        if (!IsBusy || Dex.PendingHit.HasValue || NextCardIndex >= ActiveCards.Count)
         {
             return false;
         }
@@ -228,7 +228,7 @@ public sealed class Game
     public bool TryResolveHit(bool keep)
     {
         // 현재 팩의 히트 선택을 한 번만 처리
-        if (!CanPlay || !IsBusy || !Dex.TryResolveHit(keep))
+        if (!IsBusy || !Dex.TryResolveHit(keep))
         {
             return false;
         }
@@ -253,8 +253,9 @@ public sealed class Game
 
     private void EvaluateProgress()
     {
-        // 모든 수록 목록의 전역 등록 여부와 실제 판매액 전달
-        Progress?.Evaluate(TotalSales, _packCards.All(cards => Dex.IsPackComplete(cards)));
+        // 엔딩 달성 기록과 현재 팩 및 히트 선택의 유휴 여부 전달
+        Progress?.Evaluate(TotalSales, _packCards.All(cards => Dex.IsPackComplete(cards)),
+            !IsBusy && !Dex.PendingHit.HasValue);
     }
 
     private void FinishPackIfReady()
