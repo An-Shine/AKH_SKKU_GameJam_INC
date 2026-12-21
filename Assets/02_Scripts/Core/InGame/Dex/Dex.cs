@@ -59,6 +59,37 @@ public sealed class Dex
         return cardId != null && _registeredIds.Contains(cardId);
     }
 
+    public bool IsPackComplete(PackCardList cards)
+    {
+        // 목록 없음 거부
+        if (cards == null)
+        {
+            throw new ArgumentNullException(nameof(cards));
+        }
+
+        // 유효 등급 전체의 수록 ID를 전역 도감과 대조
+        bool hasCards = false;
+        for (int grade = 1; grade <= 8; grade++)
+        {
+            foreach (var card in cards.CardsOf(grade))
+            {
+                hasCards = true;
+                if (!IsRegistered(card.Id))
+                {
+                    return false;
+                }
+            }
+        }
+
+        // 빈 목록을 완성으로 보상하는 상태 방지
+        if (!hasCards)
+        {
+            throw new ArgumentException("수록 카드가 없는 팩", nameof(cards));
+        }
+
+        return true;
+    }
+
     public decimal Receive(int packIndex, OpenedCard card, decimal cardValue, decimal registrationBonusRate)
     {
         // 상태 변경 전 입력 범위 검사
