@@ -7,10 +7,51 @@ public sealed class Dex
 {
     private readonly HashSet<string> _registeredIds = new HashSet<string>(StringComparer.Ordinal);
     private readonly List<OpenedCard> _sellBasket = new List<OpenedCard>();
+    private readonly Dictionary<int, int> _keptCountByPack = new Dictionary<int, int>();
+    private OpenedCard? _pendingHit;
+    private int _pendingHitPackIndex;
 
     public IReadOnlyCollection<string> RegisteredIds => _registeredIds.ToArray();
 
     public IReadOnlyList<OpenedCard> SellBasket => _sellBasket.AsReadOnly();
+
+    public OpenedCard? PendingHit => _pendingHit;
+
+    public int? PendingHitPackIndex => _pendingHit.HasValue ? _pendingHitPackIndex : (int?)null;
+
+    public int KeptCount(int packIndex)
+    {
+        // 팩 인덱스 검사 후 보관하지 않은 팩은 0 반환
+        if (packIndex < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(packIndex));
+        }
+
+        return _keptCountByPack.TryGetValue(packIndex, out int count) ? count : 0;
+    }
+
+    public bool TryResolveHit(bool keep)
+    {
+        // 대기 없는 재입력 거부
+        if (!_pendingHit.HasValue)
+        {
+            return false;
+        }
+
+        // 출처 팩의 보관 수 증가 또는 바구니 누적
+        if (keep)
+        {
+            _keptCountByPack[_pendingHitPackIndex] = KeptCount(_pendingHitPackIndex) + 1;
+        }
+        else
+        {
+            _sellBasket.Add(_pendingHit.Value);
+        }
+
+        // 완료한 선택 대기 해제
+        _pendingHit = null;
+        return true;
+    }
 
     public bool IsRegistered(string cardId)
     {
@@ -39,6 +80,21 @@ public sealed class Dex
         if (string.IsNullOrEmpty(card.Card.Id) || card.Grade < 1 || card.Grade > 8)
         {
             throw new ArgumentException("카드 ID와 등급 확인 필요", nameof(card));
+        }
+
+        // 선택 대기 중 새 카드로 기존 히트가 사라지는 상태 방지
+        if (_pendingHit.HasValue)
+        {
+            throw new InvalidOperationException("히트 카드 보관 또는 판매 선택 필요");
+        }
+
+        // 히트는 신규 여부와 관계없이 무보너스 자동 등록 후 대기
+        if (card.IsHit)
+        {
+            _registeredIds.Add(card.Card.Id);
+            _pendingHit = card;
+            _pendingHitPackIndex = packIndex;
+            return 0m;
         }
 
         // 신규 등록 성공이면 비율만큼 보너스 반환
