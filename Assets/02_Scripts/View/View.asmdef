@@ -1,0 +1,22 @@
+{
+    "name": "View",
+    "rootNamespace": "",
+    "references": [
+        "GUID:1bc268b7a0973ae499b87b7cb962f8fe",
+        "GUID:2ac92618a10f51d4e8c789afba3c1435",
+        "GUID:f51ebe6a0ceec4240a699833d6309b23",
+        "GUID:029c1c1b674aaae47a6841a0b89ad80e",
+        "GUID:13b4c7af06bd0dc4f8bc4ffe9ef33df0",
+        "GUID:6055be8ebefd69e48b49212b09b47b2f",
+        "GUID:2bafac87e7f4b9b418d9448d219b01ab"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
