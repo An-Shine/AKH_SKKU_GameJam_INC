@@ -229,4 +229,39 @@ public class GameProgressIntegrationTests
         // 확인: 예외와 상태 유지
         Assert.That((error.GetType(), game.Money, game.IncomeRemainderSeconds, game.Progress.Mode), Is.EqualTo((typeof(ArgumentOutOfRangeException), money, 7m, GameMode.ClearChoice)));
     }
+
+    [Test]
+    public void 첫_카드로_도감을_완성하면_남은_분류를_중단한다()
+    {
+        // 준비: 두 번째 팩에서 H와 J를 먼저 얻을 수 있는 수록 구성
+        var firstPool = new Dictionary<int, IReadOnlyList<CardCandidate>>
+        {
+            [1] = new[] { new CardCandidate("A", true) },
+            [5] = new[] { new CardCandidate("H", true) }
+        };
+        var secondPool = new Dictionary<int, IReadOnlyList<CardCandidate>>
+        {
+            [5] = new[] { new CardCandidate("H", true) },
+            [7] = new[] { new CardCandidate("J", true) }
+        };
+        var first = PackCardList.Draw(new PackSpec(new Dictionary<int, int> { [1] = 1, [5] = 1 }), firstPool, new FixedRandom());
+        var second = PackCardList.Draw(new PackSpec(new Dictionary<int, int> { [5] = 1, [7] = 1 }), secondPool, new FixedRandom());
+        var packs = new[]
+        {
+            new GamePack(new PackSlots(new[] { 1, 1, 1, 1 }, 1, 5, 0.03m), first, new PackPrice(1m, null)),
+            new GamePack(new PackSlots(new[] { 5, 5, 5, 5 }, 5, 7, 0.03m), second, new PackPrice(1m, 0m))
+        };
+        var game = new Game(packs, new Dictionary<string, decimal> { ["A"] = 1m, ["H"] = 10m, ["J"] = 20m }, 100m, 0.5m, 0.1m, 0.01m, 1, new FixedRandom(), 1000m, 1);
+        game.TryBuy(1);
+        game.TryStartNextPack();
+        ProcessFive(game);
+        game.TryResolveHit(true);
+        game.TryBuy(0);
+        game.TryStartNextPack();
+        // 실행: A 등록으로 도감 완성 후 다음 분류 시도
+        game.TryProcessNextCard();
+        bool next = game.TryProcessNextCard();
+        // 확인: 미처리 카드가 남아 있어도 즉시 정지
+        Assert.That((next, game.NextCardIndex, game.IsBusy, game.Progress.Mode, game.Dex.SellBasket.Count), Is.EqualTo((false, 1, true, GameMode.ClearChoice, 3)));
+    }
 }
