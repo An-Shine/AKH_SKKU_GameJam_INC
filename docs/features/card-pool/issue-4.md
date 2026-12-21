@@ -1,7 +1,7 @@
 # 이슈 4. 카드 판매가
 
 - 기준: [issues.md](issues.md) 이슈 4
-- 상태: GREEN 확인
+- 상태: REFACTOR 완료
 - 테스트 파일: Assets/02_Scripts/Tests/Editor/CardPool/CardPricingTests.cs
 
 ## 시그니처
