@@ -5,10 +5,18 @@ public readonly struct CardCandidate
 {
     public CardCandidate(string id, bool hasImage)
     {
-        throw new NotImplementedException();
+        // id는 null과 빈 글자 거부
+        if (string.IsNullOrEmpty(id))
+        {
+            throw new ArgumentException("id가 비어 있음", nameof(id));
+        }
+
+        // 값 저장
+        Id = id;
+        HasImage = hasImage;
     }
 
-    public string Id => throw new NotImplementedException();
+    public string Id { get; }
 
-    public bool HasImage => throw new NotImplementedException();
+    public bool HasImage { get; }
 }
