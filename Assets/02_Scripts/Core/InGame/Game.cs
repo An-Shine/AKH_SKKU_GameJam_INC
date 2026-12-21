@@ -94,6 +94,14 @@ public sealed class Game
     public bool IsBusy => ActivePackIndex.HasValue;
     public bool TutorialHitUsed { get; private set; }
 
+    public decimal IncomeRemainderSeconds => _economy.IncomeRemainderSeconds;
+
+    public decimal Tick(decimal elapsedSeconds, PassiveIncomeSpec spec)
+    {
+        // 실제 도감 등록 종류 수로 경과 시간의 자동 수익 처리
+        return _economy.Tick(elapsedSeconds, Dex.RegisteredIds.Count, spec);
+    }
+
     public bool IsUnlocked(int packIndex)
     {
         // 누적 판매액 해금 규칙 호출

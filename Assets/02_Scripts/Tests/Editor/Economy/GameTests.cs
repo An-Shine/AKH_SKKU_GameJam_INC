@@ -51,6 +51,14 @@ public class GameTests
         }
     }
 
+    private static PassiveIncomeSpec IncomeSpec(bool withTiers = false)
+    {
+        // 실제 등록 종류 수 전달을 확인하는 테스트 기획 표
+        return new PassiveIncomeSpec(10m, 1m, withTiers
+            ? new[] { new PassiveIncomeTier(1, 0.5m), new PassiveIncomeTier(2, 0.5m) }
+            : Array.Empty<PassiveIncomeTier>());
+    }
+
     [Test]
     public void 구매한_팩은_한번만_결제하고_5장을_준비한다()
     {
@@ -268,5 +276,90 @@ public class GameTests
         var error = Assert.Catch(() => game.TryProcessNextCard());
         // 확인: 반쪽 등록 없이 재시도할 수 있는 상태
         Assert.That((error.GetType(), game.Dex.IsRegistered("A"), game.NextCardIndex, game.Money, game.Dex.SellBasket.Count), Is.EqualTo((typeof(OverflowException), false, 0, decimal.MaxValue - 1m, 0)));
+    }
+
+    [Test]
+    public void 유휴_자동_수익은_판매액과_해금을_진행하지_않는다()
+    {
+        // 준비: 충분한 돈과 잠긴 다음 팩
+        var slots = new PackSlots(new[] { 1, 1, 1, 1 }, 1, 5, 0.03m);
+        var cards = Cards();
+        var packs = new[] { new GamePack(slots, cards, new PackPrice(1m, null)), new GamePack(slots, cards, new PackPrice(2m, 9.13m)) };
+        var game = new Game(packs, new Dictionary<string, decimal> { ["A"] = 1m, ["H"] = 10m }, 10m, 0.5m, 0.1m, 0.01m, 1, new RollRandom());
+        // 실행: 열 간격의 자동 수익
+        decimal paid = game.Tick(100m, IncomeSpec());
+        // 확인: 돈만 증가하고 실제 판매 해금은 잠김
+        Assert.That((paid, game.Money, game.TotalSales, game.IsUnlocked(1), game.Reservations.Count, game.IsBusy), Is.EqualTo((10m, 20m, 0m, false, 0, false)));
+    }
+
+    [Test]
+    public void 개봉_중_자동_수익도_팩_진행과_예약을_바꾸지_않는다()
+    {
+        // 준비: 현재 팩과 다음 예약
+        var game = Create();
+        game.TryBuy(0);
+        game.TryBuy(0);
+        game.TryStartNextPack();
+        // 실행: 개봉 중 시간 전달
+        decimal paid = game.Tick(10m, IncomeSpec());
+        // 확인: 금액 외 진행 상태 유지
+        Assert.That((paid, game.Money, game.TotalSales, game.ActivePackIndex, game.NextCardIndex, game.Reservations.Count, game.ActiveCards.Count), Is.EqualTo((1m, 9m, 0m, (int?)0, 0, 1, 5)));
+    }
+
+    [Test]
+    public void 선택_대기_히트도_등록_종류_수에_포함한다()
+    {
+        // 준비: 일반 A와 히트 H가 등록된 선택 대기
+        var game = Create(new RollRandom { HitRoll = 0 });
+        game.TryBuy(0);
+        game.TryStartNextPack();
+        ProcessFive(game);
+        // 실행: 선택 대기 중 구간 수익
+        decimal paid = game.Tick(10m, IncomeSpec(true));
+        // 확인: 보관하지 않은 히트도 등록으로 포함하며 선택은 유지
+        Assert.That((paid, game.Money, game.TotalSales, game.Dex.RegisteredIds.Count, game.Dex.KeptCount(0), game.Dex.PendingHit?.Card.Id, game.IsBusy, game.NextCardIndex), Is.EqualTo((2m, 11.5m, 0m, 2, 0, "H", true, 5)));
+    }
+
+    [Test]
+    public void 중복_일반_카드는_자동_수익_문턱을_추가로_올리지_않는다()
+    {
+        // 준비: 같은 A 세 장 분류
+        var game = Create();
+        game.TryBuy(0);
+        game.TryStartNextPack();
+        game.TryProcessNextCard();
+        game.TryProcessNextCard();
+        game.TryProcessNextCard();
+        // 실행: 현재 등록 종류 수로 지급
+        decimal paid = game.Tick(10m, IncomeSpec(true));
+        // 확인: 한 종류 구간만 반영
+        Assert.That((paid, game.Money, game.Dex.RegisteredIds.Count, game.Dex.SellBasket.Count, game.NextCardIndex), Is.EqualTo((1.5m, 11m, 1, 2, 3)));
+    }
+
+    [Test]
+    public void Game_시간도_간격_미만을_이월한다()
+    {
+        // 준비: 새 게임
+        var game = Create();
+        var spec = IncomeSpec();
+        // 실행: 간격을 나눈 두 입력
+        decimal first = game.Tick(7m, spec);
+        decimal remainder = game.IncomeRemainderSeconds;
+        decimal second = game.Tick(3m, spec);
+        // 확인: 이월과 한 번 지급
+        Assert.That((first, remainder, second, game.IncomeRemainderSeconds, game.Money, game.TotalSales), Is.EqualTo((0m, 7m, 1m, 0m, 11m, 0m)));
+    }
+
+    [Test]
+    public void Game_음수_시간도_상태를_유지하고_거부한다()
+    {
+        // 준비: 7초 이월
+        var game = Create();
+        var spec = IncomeSpec();
+        game.Tick(7m, spec);
+        // 실행: 음수 시간
+        var error = Assert.Catch(() => game.Tick(-1m, spec));
+        // 확인: 원래 시간과 금액 유지
+        Assert.That((error.GetType(), game.Money, game.TotalSales, game.IncomeRemainderSeconds), Is.EqualTo((typeof(ArgumentOutOfRangeException), 10m, 0m, 7m)));
     }
 }
