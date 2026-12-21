@@ -1,7 +1,7 @@
 # 이슈 2. 등급별 카드풀 크기
 
 - 기준: [issues.md](issues.md) 이슈 2
-- 상태: RED 확인
+- 상태: GREEN 확인
 - 테스트 파일: Assets/02_Scripts/Tests/Editor/CardPool/CardPoolSizeTests.cs
 
 ## 시그니처
@@ -36,13 +36,13 @@ public sealed class CardPoolSize
 
 ### CardPoolSize
 
-- [ ] [정상] CardPoolSize.SizeOf — 기본 팩 구성 5종이면 1~8등급이 차례로 8, 13, 16, 16, 16, 10, 5, 4다 (AC-1)
-- [ ] [정상] CardPoolSize.SizeOf — 기본 구성에서 레어 팩의 3등급 수록 종류만 4로 바꾸면 1~8등급이 차례로 8, 13, 17, 16, 16, 10, 5, 4다 (AC-2)
-- [ ] [경계] CardPoolSize.SizeOf — 레어 팩 하나만 있는 구성이면 4등급은 0이다 (AC-3)
-- [ ] [경계] CardPoolSize.SizeOf — 팩이 없는 빈 목록이면 1등급은 0이다 (추가)
-- [ ] [예외] CardPoolSize 생성자 — packs가 null이면 ArgumentNullException이다 (추가)
-- [ ] [예외] CardPoolSize 생성자 — 팩 목록에 null 팩이 있으면 ArgumentException이다 (추가)
-- [ ] [예외] CardPoolSize 생성자 — 1등급 수록 종류 수가 -1이면 ArgumentOutOfRangeException이다 (추가)
+- [x] [정상] CardPoolSize.SizeOf — 기본 팩 구성 5종이면 1~8등급이 차례로 8, 13, 16, 16, 16, 10, 5, 4다 (AC-1)
+- [x] [정상] CardPoolSize.SizeOf — 기본 구성에서 레어 팩의 3등급 수록 종류만 4로 바꾸면 1~8등급이 차례로 8, 13, 17, 16, 16, 10, 5, 4다 (AC-2)
+- [x] [경계] CardPoolSize.SizeOf — 레어 팩 하나만 있는 구성이면 4등급은 0이다 (AC-3)
+- [x] [경계] CardPoolSize.SizeOf — 팩이 없는 빈 목록이면 1등급은 0이다 (추가)
+- [x] [예외] CardPoolSize 생성자 — packs가 null이면 ArgumentNullException이다 (추가)
+- [x] [예외] CardPoolSize 생성자 — 팩 목록에 null 팩이 있으면 ArgumentException이다 (추가)
+- [x] [예외] CardPoolSize 생성자 — 1등급 수록 종류 수가 -1이면 ArgumentOutOfRangeException이다 (추가)
 
 ## 완료 조건 대조
 
