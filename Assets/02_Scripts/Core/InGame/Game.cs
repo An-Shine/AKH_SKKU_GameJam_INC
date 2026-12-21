@@ -14,6 +14,45 @@ public sealed class Game
     private readonly decimal _completionBonusPerPack;
     private readonly decimal _keptHitWeight;
     private readonly int _tutorialHitPackIndex;
+    private readonly BestCardTracker _bestCardTracker = new BestCardTracker();
+
+    public Game(IReadOnlyList<GamePack> packs, IReadOnlyDictionary<string, decimal> cardValues,
+        decimal startingMoney, decimal registrationBonusRate, decimal completionBonusPerPack,
+        decimal keptHitWeight, int tutorialHitPackIndex, IRandomSource random,
+        decimal salesEndingAmount, int autoProcessPackIndex)
+        : this(packs, cardValues, startingMoney, registrationBonusRate, completionBonusPerPack,
+            keptHitWeight, tutorialHitPackIndex, random)
+    {
+        // 기존 판 조립 뒤 진행 설정을 별도 규칙에 연결
+        if (autoProcessPackIndex < 0 || autoProcessPackIndex >= _packs.Length)
+        {
+            throw new ArgumentOutOfRangeException(nameof(autoProcessPackIndex));
+        }
+        Progress = new GameProgress(_packs[autoProcessPackIndex].Price, salesEndingAmount);
+    }
+
+    public GameProgress Progress { get; }
+    public BestCard? BestCard => _bestCardTracker.Best;
+    public bool CanPlay => Progress == null || Progress.CanPlay;
+    public bool AutoProcessUnlocked => Progress != null && Progress.IsAutoProcessUnlocked(TotalSales);
+
+    public bool TryChooseInfiniteMode()
+    {
+        // 선택 대기 중인 판의 무한 진행 요청
+        return Progress != null && Progress.TryChooseInfiniteMode();
+    }
+
+    public bool TryEndGame()
+    {
+        // 현재 클리어 판을 보존한 종료 요청
+        return Progress != null && Progress.TryEndGame();
+    }
+
+    public bool TryResume()
+    {
+        // 종료했던 클리어 판의 무한 이어하기 요청
+        return Progress != null && Progress.TryResume();
+    }
 
     public Game(IReadOnlyList<GamePack> packs, IReadOnlyDictionary<string, decimal> cardValues,
         decimal startingMoney, decimal registrationBonusRate, decimal completionBonusPerPack,
@@ -98,6 +137,20 @@ public sealed class Game
 
     public decimal Tick(decimal elapsedSeconds, PassiveIncomeSpec spec)
     {
+        // 정지 중에도 기존 시간과 기획 표 입력 계약 유지
+        if (elapsedSeconds < 0m)
+        {
+            throw new ArgumentOutOfRangeException(nameof(elapsedSeconds));
+        }
+        if (spec == null)
+        {
+            throw new ArgumentNullException(nameof(spec));
+        }
+        if (!CanPlay)
+        {
+            return 0m;
+        }
+
         // 실제 도감 등록 종류 수로 경과 시간의 자동 수익 처리
         return _economy.Tick(elapsedSeconds, Dex.RegisteredIds.Count, spec);
     }
@@ -110,6 +163,12 @@ public sealed class Game
 
     public bool TryBuy(int packIndex)
     {
+        // 클리어 선택과 종료 상태의 결제 중단
+        if (!CanPlay)
+        {
+            return false;
+        }
+
         // 처리 중인 팩과 관계없이 결제된 예약 누적
         return _economy.TryBuy(packIndex);
     }
@@ -118,7 +177,7 @@ public sealed class Game
     {
         // 현재 분류와 히트 선택이 끝나기 전 다음 개봉 중단
         var reservations = _economy.Reservations;
-        if (IsBusy || Dex.PendingHit.HasValue || reservations.Count == 0)
+        if (!CanPlay || IsBusy || Dex.PendingHit.HasValue || reservations.Count == 0)
         {
             return false;
         }
@@ -132,6 +191,10 @@ public sealed class Game
         // 개봉 성공 뒤 예약 출고와 현재 처리 상태 확정
         _economy.TryTakeReservation(out _);
         ActiveCards = Array.AsReadOnly(opened.ToArray());
+        foreach (var card in ActiveCards)
+        {
+            _bestCardTracker.Record(card, _cardValues[card.Card.Id]);
+        }
         ActivePackIndex = packIndex;
         NextCardIndex = 0;
         TutorialHitUsed |= consumed;
@@ -141,7 +204,7 @@ public sealed class Game
     public bool TryProcessNextCard()
     {
         // 대기 히트 또는 처리할 카드가 없으면 입력 중단
-        if (!IsBusy || Dex.PendingHit.HasValue || NextCardIndex >= ActiveCards.Count)
+        if (!CanPlay || !IsBusy || Dex.PendingHit.HasValue || NextCardIndex >= ActiveCards.Count)
         {
             return false;
         }
@@ -158,24 +221,40 @@ public sealed class Game
         _economy.AddRegistrationBonus(bonus);
         NextCardIndex++;
         FinishPackIfReady();
+        EvaluateProgress();
         return true;
     }
 
     public bool TryResolveHit(bool keep)
     {
         // 현재 팩의 히트 선택을 한 번만 처리
-        if (!IsBusy || !Dex.TryResolveHit(keep))
+        if (!CanPlay || !IsBusy || !Dex.TryResolveHit(keep))
         {
             return false;
         }
         FinishPackIfReady();
+        EvaluateProgress();
         return true;
     }
 
     public decimal Settle()
     {
+        // 선택 대기와 종료 상태에서는 바구니 정산 중단
+        if (!CanPlay)
+        {
+            return 0m;
+        }
+
         // 현재 도감 완성에 따른 전체 바구니 정산
-        return _economy.Settle(Dex, _cardValues, _packCards, _completionBonusPerPack);
+        decimal amount = _economy.Settle(Dex, _cardValues, _packCards, _completionBonusPerPack);
+        EvaluateProgress();
+        return amount;
+    }
+
+    private void EvaluateProgress()
+    {
+        // 모든 수록 목록의 전역 등록 여부와 실제 판매액 전달
+        Progress?.Evaluate(TotalSales, _packCards.All(cards => Dex.IsPackComplete(cards)));
     }
 
     private void FinishPackIfReady()
