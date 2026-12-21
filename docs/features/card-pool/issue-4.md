@@ -1,7 +1,7 @@
 # 이슈 4. 카드 판매가
 
 - 기준: [issues.md](issues.md) 이슈 4
-- 상태: RED 확인
+- 상태: GREEN 확인
 - 테스트 파일: Assets/02_Scripts/Tests/Editor/CardPool/CardPricingTests.cs
 
 ## 시그니처
@@ -46,22 +46,22 @@ public static class CardPricing
 
 ### CardPricing
 
-- [ ] [정상] CardPricing.Decide — 고정가 $0.40 등급에 시세 $5.00이면 $0.40이다 (AC-1)
-- [ ] [정상] CardPricing.Decide — 시세 등급에 시세 $2.55면 $2.55다 (AC-2)
-- [ ] [정상] CardPricing.Decide — 시세 등급에 시세 없음, 카탈로그 시세 $3.00이면 $3.00이다 (AC-3)
-- [ ] [정상] CardPricing.Decide — 시세 등급에 시세·카탈로그 없음, 같은 등급 시세 $1.00, $2.00, $10.00이면 $2.00이다 (AC-4)
-- [ ] [경계] CardPricing.Decide — 시세 등급에 시세·카탈로그 없음, 같은 등급 시세 $1.00, $2.00, $4.00, $10.00이면 $3.00이다 (AC-5)
-- [ ] [경계] CardPricing.Decide — 기본 시세 $2.55인 시세 등급에 시세·카탈로그 없음, 같은 등급 시세가 빈 목록이면 $2.55다 (AC-6)
-- [ ] [경계] CardPricing.Decide — 시세 등급에 시세 $2.55와 카탈로그 시세 $3.00이 둘 다 있으면 $2.55다 (추가)
-- [ ] [경계] CardPricing.Decide — 시세 등급에 시세 없음, 카탈로그 $3.00과 같은 등급 시세 $1.00, $2.00, $10.00이 둘 다 있으면 $3.00이다 (추가)
-- [ ] [경계] CardPricing.Decide — 시세 등급에 시세·카탈로그 없음, 같은 등급 시세가 정렬 안 된 $10.00, $1.00, $2.00이면 $2.00이다 (추가)
-- [ ] [경계] CardPricing.Decide — 시세 등급에 시세·카탈로그 없음, 같은 등급 시세가 $5.00 하나면 $5.00이다 (추가)
-- [ ] [예외] CardPricing.Decide — 같은 등급 시세 목록이 null이면 ArgumentNullException이다 (추가)
+- [x] [정상] CardPricing.Decide — 고정가 $0.40 등급에 시세 $5.00이면 $0.40이다 (AC-1)
+- [x] [정상] CardPricing.Decide — 시세 등급에 시세 $2.55면 $2.55다 (AC-2)
+- [x] [정상] CardPricing.Decide — 시세 등급에 시세 없음, 카탈로그 시세 $3.00이면 $3.00이다 (AC-3)
+- [x] [정상] CardPricing.Decide — 시세 등급에 시세·카탈로그 없음, 같은 등급 시세 $1.00, $2.00, $10.00이면 $2.00이다 (AC-4)
+- [x] [경계] CardPricing.Decide — 시세 등급에 시세·카탈로그 없음, 같은 등급 시세 $1.00, $2.00, $4.00, $10.00이면 $3.00이다 (AC-5)
+- [x] [경계] CardPricing.Decide — 기본 시세 $2.55인 시세 등급에 시세·카탈로그 없음, 같은 등급 시세가 빈 목록이면 $2.55다 (AC-6)
+- [x] [경계] CardPricing.Decide — 시세 등급에 시세 $2.55와 카탈로그 시세 $3.00이 둘 다 있으면 $2.55다 (추가)
+- [x] [경계] CardPricing.Decide — 시세 등급에 시세 없음, 카탈로그 $3.00과 같은 등급 시세 $1.00, $2.00, $10.00이 둘 다 있으면 $3.00이다 (추가)
+- [x] [경계] CardPricing.Decide — 시세 등급에 시세·카탈로그 없음, 같은 등급 시세가 정렬 안 된 $10.00, $1.00, $2.00이면 $2.00이다 (추가)
+- [x] [경계] CardPricing.Decide — 시세 등급에 시세·카탈로그 없음, 같은 등급 시세가 $5.00 하나면 $5.00이다 (추가)
+- [x] [예외] CardPricing.Decide — 같은 등급 시세 목록이 null이면 ArgumentNullException이다 (추가)
 
 ### GradePrice
 
-- [ ] [예외] GradePrice.Fixed — 가격 -$0.01이면 ArgumentOutOfRangeException이다 (추가)
-- [ ] [예외] GradePrice.Market — 기본 시세 -$1.00이면 ArgumentOutOfRangeException이다 (추가)
+- [x] [예외] GradePrice.Fixed — 가격 -$0.01이면 ArgumentOutOfRangeException이다 (추가)
+- [x] [예외] GradePrice.Market — 기본 시세 -$1.00이면 ArgumentOutOfRangeException이다 (추가)
 
 ## 완료 조건 대조
 
