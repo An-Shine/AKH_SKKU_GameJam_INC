@@ -14,6 +14,12 @@ public sealed class GameProgress
 
     public bool Evaluate(decimal totalSales, bool dexComplete)
     {
+        // 기존 시그니처는 유휴 시점의 평가로 연결
+        return Evaluate(totalSales, dexComplete, true);
+    }
+
+    public bool Evaluate(decimal totalSales, bool dexComplete, bool isIdle)
+    {
         // 상태 변경 전에 판매액 범위와 진행 가능 상태 검사
         if (totalSales < 0m)
         {
@@ -27,7 +33,7 @@ public sealed class GameProgress
         // 두 엔딩 달성 여부를 되돌리지 않고 누적
         SalesEndingAchieved |= totalSales >= _salesEndingAmount;
         DexEndingAchieved |= dexComplete;
-        if (!HasCleared && (SalesEndingAchieved || DexEndingAchieved))
+        if (isIdle && !HasCleared && (SalesEndingAchieved || DexEndingAchieved))
         {
             HasCleared = true;
             Mode = GameMode.ClearChoice;

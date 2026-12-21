@@ -151,4 +151,51 @@ public class GameClearTests
         // 확인: 목표 재계산 없이 사용
         Assert.That((before, after), Is.EqualTo((false, true)));
     }
+
+    [Test]
+    public void 처리_중_판매_달성은_기록만_하고_클리어를_미룬다()
+    {
+        // 준비: 아직 팩 처리 중
+        var progress = Create();
+        // 실행: 판매 목표 도달
+        bool notify = progress.Evaluate(100m, false, false);
+        // 확인: 기록과 알림 시점 분리
+        Assert.That((notify, progress.SalesEndingAchieved, progress.DexEndingAchieved, progress.HasCleared, progress.Mode, progress.CanPlay), Is.EqualTo((false, true, false, false, GameMode.Playing, true)));
+    }
+
+    [Test]
+    public void 처리_중_도감_완성은_기록만_하고_클리어를_미룬다()
+    {
+        // 준비: 아직 팩 처리 중
+        var progress = Create();
+        // 실행: 도감 조건 충족
+        bool notify = progress.Evaluate(0m, true, false);
+        // 확인: 분류를 계속할 수 있는 상태
+        Assert.That((notify, progress.SalesEndingAchieved, progress.DexEndingAchieved, progress.HasCleared, progress.Mode, progress.CanPlay), Is.EqualTo((false, false, true, false, GameMode.Playing, true)));
+    }
+
+    [Test]
+    public void 유휴_평가는_처리_중_달성한_사실을_잃지_않는다()
+    {
+        // 준비: 처리 중 판매 달성 기록
+        var progress = Create();
+        progress.Evaluate(100m, false, false);
+        // 실행: 현재 입력과 관계없이 저장한 달성으로 유휴 평가
+        bool notify = progress.Evaluate(0m, false, true);
+        // 확인: 누적 플래그 기반 클리어
+        Assert.That((notify, progress.SalesEndingAchieved, progress.HasCleared, progress.Mode), Is.EqualTo((true, true, true, GameMode.ClearChoice)));
+    }
+
+    [Test]
+    public void 두_엔딩을_처리_중_달성해도_첫_유휴에서만_알린다()
+    {
+        // 준비: 두 엔딩 동시 달성
+        var progress = Create();
+        bool busy = progress.Evaluate(100m, true, false);
+        // 실행: 첫 유휴와 반복 유휴
+        bool idle = progress.Evaluate(100m, true, true);
+        bool again = progress.Evaluate(100m, true, true);
+        // 확인: 한 번만 알림
+        Assert.That((busy, idle, again, progress.SalesEndingAchieved, progress.DexEndingAchieved, progress.HasCleared), Is.EqualTo((false, true, false, true, true, true)));
+    }
 }
