@@ -1,7 +1,7 @@
 # 이슈 4. 카드 판매가
 
 - 기준: [issues.md](issues.md) 이슈 4
-- 상태: 시나리오 승인
+- 상태: RED 확인
 - 테스트 파일: Assets/02_Scripts/Tests/Editor/CardPool/CardPricingTests.cs
 
 ## 시그니처
