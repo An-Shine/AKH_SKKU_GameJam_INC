@@ -1,0 +1,187 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+
+// 팩 구매와 순차 개봉 및 카드 분류를 경제 규칙으로 연결
+public sealed class Game
+{
+    private readonly GamePack[] _packs;
+    private readonly PackCardList[] _packCards;
+    private readonly Dictionary<string, decimal> _cardValues;
+    private readonly Economy _economy;
+    private readonly IRandomSource _random;
+    private readonly decimal _registrationBonusRate;
+    private readonly decimal _completionBonusPerPack;
+    private readonly decimal _keptHitWeight;
+    private readonly int _tutorialHitPackIndex;
+
+    public Game(IReadOnlyList<GamePack> packs, IReadOnlyDictionary<string, decimal> cardValues,
+        decimal startingMoney, decimal registrationBonusRate, decimal completionBonusPerPack,
+        decimal keptHitWeight, int tutorialHitPackIndex, IRandomSource random)
+    {
+        // 필수 데이터와 설정 범위 검사
+        if (packs == null)
+        {
+            throw new ArgumentNullException(nameof(packs));
+        }
+        if (cardValues == null)
+        {
+            throw new ArgumentNullException(nameof(cardValues));
+        }
+        _random = random ?? throw new ArgumentNullException(nameof(random));
+        if (packs.Count == 0 || packs.Any(pack => pack == null))
+        {
+            throw new ArgumentException("유효한 팩 목록 필요", nameof(packs));
+        }
+        if (registrationBonusRate < 0m || registrationBonusRate > 1m)
+        {
+            throw new ArgumentOutOfRangeException(nameof(registrationBonusRate));
+        }
+        if (completionBonusPerPack < 0m)
+        {
+            throw new ArgumentOutOfRangeException(nameof(completionBonusPerPack));
+        }
+        if (keptHitWeight < 0m)
+        {
+            throw new ArgumentOutOfRangeException(nameof(keptHitWeight));
+        }
+        if (tutorialHitPackIndex < 0 || tutorialHitPackIndex >= packs.Count)
+        {
+            throw new ArgumentOutOfRangeException(nameof(tutorialHitPackIndex));
+        }
+
+        // 판 데이터 복사와 모든 수록 카드의 가격 확보 확인
+        _packs = packs.ToArray();
+        _packCards = _packs.Select(pack => pack.Cards).ToArray();
+        _cardValues = new Dictionary<string, decimal>(StringComparer.Ordinal);
+        foreach (var pair in cardValues)
+        {
+            if (pair.Value < 0m)
+            {
+                throw new ArgumentOutOfRangeException(nameof(cardValues));
+            }
+            _cardValues.Add(pair.Key, pair.Value);
+        }
+        foreach (var pack in _packs)
+        {
+            for (int grade = 1; grade <= 8; grade++)
+            {
+                foreach (var card in pack.Cards.CardsOf(grade))
+                {
+                    if (!_cardValues.ContainsKey(card.Id))
+                    {
+                        throw new ArgumentException("수록 카드 가격 누락", nameof(cardValues));
+                    }
+                }
+            }
+        }
+
+        // 규칙 상태와 이번 판 설정 연결
+        _economy = new Economy(startingMoney, _packs.Select(pack => pack.Price).ToArray());
+        _registrationBonusRate = registrationBonusRate;
+        _completionBonusPerPack = completionBonusPerPack;
+        _keptHitWeight = keptHitWeight;
+        _tutorialHitPackIndex = tutorialHitPackIndex;
+    }
+
+    public Dex Dex { get; } = new Dex();
+    public decimal Money => _economy.Money;
+    public decimal TotalSales => _economy.TotalSales;
+    public IReadOnlyList<int> Reservations => _economy.Reservations;
+    public IReadOnlyList<OpenedCard> ActiveCards { get; private set; } = Array.Empty<OpenedCard>();
+    public int? ActivePackIndex { get; private set; }
+    public int NextCardIndex { get; private set; }
+    public bool IsBusy => ActivePackIndex.HasValue;
+    public bool TutorialHitUsed { get; private set; }
+
+    public bool IsUnlocked(int packIndex)
+    {
+        // 누적 판매액 해금 규칙 호출
+        return _economy.IsUnlocked(packIndex);
+    }
+
+    public bool TryBuy(int packIndex)
+    {
+        // 처리 중인 팩과 관계없이 결제된 예약 누적
+        return _economy.TryBuy(packIndex);
+    }
+
+    public bool TryStartNextPack()
+    {
+        // 현재 분류와 히트 선택이 끝나기 전 다음 개봉 중단
+        var reservations = _economy.Reservations;
+        if (IsBusy || Dex.PendingHit.HasValue || reservations.Count == 0)
+        {
+            return false;
+        }
+
+        // 보관 가중치와 튜토리얼 확정을 기존 개봉 규칙에 전달
+        int packIndex = reservations[0];
+        var pack = _packs[packIndex];
+        decimal hitChance = PackHitChance.Current(pack.Slots.BaseHitChance, Dex.KeptCount(packIndex), _keptHitWeight, 0m);
+        var opened = PackOpener.Open(pack.Slots, pack.Cards, hitChance, _random, packIndex, _tutorialHitPackIndex, TutorialHitUsed, out bool consumed);
+
+        // 개봉 성공 뒤 예약 출고와 현재 처리 상태 확정
+        _economy.TryTakeReservation(out _);
+        ActiveCards = Array.AsReadOnly(opened.ToArray());
+        ActivePackIndex = packIndex;
+        NextCardIndex = 0;
+        TutorialHitUsed |= consumed;
+        return true;
+    }
+
+    public bool TryProcessNextCard()
+    {
+        // 대기 히트 또는 처리할 카드가 없으면 입력 중단
+        if (!IsBusy || Dex.PendingHit.HasValue || NextCardIndex >= ActiveCards.Count)
+        {
+            return false;
+        }
+
+        // 등록 상태 변경 전 신규 일반 카드의 보너스 수용 범위 검사
+        var card = ActiveCards[NextCardIndex];
+        if (!card.IsHit && !Dex.IsRegistered(card.Card.Id))
+        {
+            _ = Money + _cardValues[card.Card.Id] * _registrationBonusRate;
+        }
+
+        // 한 장 분류 결과의 등록 보너스만 보유금 반영
+        decimal bonus = Dex.Receive(ActivePackIndex.Value, card, _cardValues[card.Card.Id], _registrationBonusRate);
+        _economy.AddRegistrationBonus(bonus);
+        NextCardIndex++;
+        FinishPackIfReady();
+        return true;
+    }
+
+    public bool TryResolveHit(bool keep)
+    {
+        // 현재 팩의 히트 선택을 한 번만 처리
+        if (!IsBusy || !Dex.TryResolveHit(keep))
+        {
+            return false;
+        }
+        FinishPackIfReady();
+        return true;
+    }
+
+    public decimal Settle()
+    {
+        // 현재 도감 완성에 따른 전체 바구니 정산
+        return _economy.Settle(Dex, _cardValues, _packCards, _completionBonusPerPack);
+    }
+
+    public bool TryGrantFreePack()
+    {
+        // 실제 처리 상태와 바구니 수로 무료 예약 조건 판정
+        return _economy.TryGrantFreePack(Dex.SellBasket.Count, IsBusy || Dex.PendingHit.HasValue);
+    }
+
+    private void FinishPackIfReady()
+    {
+        // 마지막 카드와 히트 선택까지 끝나면 다음 예약 시작 허용
+        if (NextCardIndex == ActiveCards.Count && !Dex.PendingHit.HasValue)
+        {
+            ActivePackIndex = null;
+        }
+    }
+}
