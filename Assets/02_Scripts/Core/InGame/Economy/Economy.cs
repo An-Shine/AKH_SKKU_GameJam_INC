@@ -101,6 +101,19 @@ public sealed class Economy
 
     public decimal Settle(Dex dex, IReadOnlyDictionary<string, decimal> cardValues, IReadOnlyList<PackCardList> packCards, decimal completionBonusPerPack)
     {
+        // 두 잔액의 범위 확인 후 한 번에 반영
+        decimal amount = AmountOf(dex, cardValues, packCards, completionBonusPerPack);
+        decimal money = Money + amount;
+        decimal totalSales = TotalSales + amount;
+        Money = money;
+        TotalSales = totalSales;
+        dex.ClearSellBasket();
+        return amount;
+    }
+
+    // 상태를 바꾸지 않고 지금 정산하면 받을 금액 계산
+    public decimal AmountOf(Dex dex, IReadOnlyDictionary<string, decimal> cardValues, IReadOnlyList<PackCardList> packCards, decimal completionBonusPerPack)
+    {
         // 정산 전에 입력 목록과 설정 검사
         if (dex == null)
         {
@@ -152,14 +165,8 @@ public sealed class Economy
             value += cardValue;
         }
 
-        // 최종 합계 반올림과 두 잔액의 범위 확인 후 한 번에 반영
-        decimal amount = Math.Round(value * (1m + completed * completionBonusPerPack), 2, MidpointRounding.AwayFromZero);
-        decimal money = Money + amount;
-        decimal totalSales = TotalSales + amount;
-        Money = money;
-        TotalSales = totalSales;
-        dex.ClearSellBasket();
-        return amount;
+        // 최종 합계만 센트 단위로 반올림
+        return Math.Round(value * (1m + completed * completionBonusPerPack), 2, MidpointRounding.AwayFromZero);
     }
 
     public bool IsUnlocked(int packIndex)

@@ -362,4 +362,80 @@ public class GameTests
         // 확인: 원래 시간과 금액 유지
         Assert.That((error.GetType(), game.Money, game.TotalSales, game.IncomeRemainderSeconds), Is.EqualTo((typeof(ArgumentOutOfRangeException), 10m, 0m, 7m)));
     }
+
+    [Test]
+    public void 카드_가격은_이번_판_가격이다()
+    {
+        // 준비: A는 $1, H는 $10인 판
+        var game = Create();
+        // 실행: 두 카드 가격 조회
+        var values = (game.CardValue("A"), game.CardValue("H"));
+        // 확인: 판에 넣은 가격
+        Assert.That(values, Is.EqualTo((1m, 10m)));
+    }
+
+    [TestCase(null)]
+    [TestCase("없는 카드")]
+    public void 수록하지_않은_카드의_가격은_예외이다(string cardId)
+    {
+        // 준비: 새 게임
+        var game = Create();
+        // 실행과 확인: 없는 카드 거부
+        Assert.Throws<ArgumentException>(() => game.CardValue(cardId));
+    }
+
+    [Test]
+    public void 빈_바구니의_합계는_0이다()
+    {
+        // 준비: 새 게임
+        var game = Create();
+        // 실행과 확인: 팔 카드 없음
+        Assert.That(game.SellBasketAmount, Is.EqualTo(0m));
+    }
+
+    [Test]
+    public void 바구니_합계는_팔지_않고_정산할_금액을_알려_준다()
+    {
+        // 준비: 모든 팩을 완성하고 $1.05짜리 중복 카드 한 장이 든 바구니 (보너스 2팩 20%)
+        var card = new CardCandidate("A", true);
+        var cards = PackCardList.Restore(new Dictionary<int, IReadOnlyList<CardCandidate>> { [1] = new[] { card } });
+        var slots = new PackSlots(new[] { 1, 1, 1, 1 }, 1, 1, 0m);
+        var packs = new[] { new GamePack(slots, cards, new PackPrice(1m, null)), new GamePack(slots, cards, new PackPrice(1m, 0m)) };
+        var game = new Game(packs, new Dictionary<string, decimal> { ["A"] = 1.05m }, 10m, 0m, 0.1m, 0.01m, 1, new RollRandom());
+        game.TryBuy(0);
+        game.TryStartNextPack();
+        game.TryProcessNextCard();
+        game.TryProcessNextCard();
+        // 실행: 합계 조회 뒤 정산
+        decimal amount = game.SellBasketAmount;
+        var before = (game.Dex.SellBasket.Count, game.Money, game.TotalSales);
+        decimal settled = game.Settle();
+        // 확인: 조회는 상태를 바꾸지 않고 정산액과 같음
+        Assert.That((amount, before, settled), Is.EqualTo((1.26m, (1, 9m, 0m), 1.26m)));
+    }
+
+    [Test]
+    public void 히트_확률은_보관한_팩만_오른다()
+    {
+        // 준비: 첫 팩에서 히트 보관
+        var game = Create(new RollRandom { HitRoll = 0 });
+        game.TryBuy(0);
+        game.TryStartNextPack();
+        ProcessFive(game);
+        decimal before = game.HitChance(0);
+        // 실행: 보관
+        game.TryResolveHit(true);
+        // 확인: 첫 팩만 1%p 증가
+        Assert.That((before, game.HitChance(0), game.HitChance(1)), Is.EqualTo((0.03m, 0.04m, 0.03m)));
+    }
+
+    [TestCase(-1)]
+    [TestCase(2)]
+    public void 없는_팩의_히트_확률은_예외이다(int packIndex)
+    {
+        // 준비: 팩이 두 개인 판
+        var game = Create();
+        // 실행과 확인: 범위 밖 거부
+        Assert.Throws<ArgumentOutOfRangeException>(() => game.HitChance(packIndex));
+    }
 }

@@ -388,6 +388,27 @@ public sealed class Game
 
     public decimal IncomeRemainderSeconds => _economy.IncomeRemainderSeconds;
 
+    // 지금 정산하면 받을 금액
+    public decimal SellBasketAmount => _economy.AmountOf(Dex, _cardValues, _packCards, _completionBonusPerPack);
+
+    public decimal CardValue(string cardId)
+    {
+        // 이번 판에 수록한 카드의 가격
+        return cardId != null && _cardValues.TryGetValue(cardId, out decimal value)
+            ? value
+            : throw new ArgumentException("수록하지 않은 카드", nameof(cardId));
+    }
+
+    public decimal HitChance(int packIndex)
+    {
+        // 보관 가중치를 더한 지금 히트 확률
+        if (packIndex < 0 || packIndex >= _packs.Length)
+        {
+            throw new ArgumentOutOfRangeException(nameof(packIndex));
+        }
+        return PackHitChance.Current(_packs[packIndex].Slots.BaseHitChance, Dex.KeptCount(packIndex), _keptHitWeight, 0m);
+    }
+
     public decimal Tick(decimal elapsedSeconds, PassiveIncomeSpec spec)
     {
         // 정지 중에도 기존 시간과 기획 표 입력 계약 유지
@@ -438,8 +459,7 @@ public sealed class Game
         // 보관 가중치와 튜토리얼 확정을 기존 개봉 규칙에 전달
         int packIndex = reservations[0];
         var pack = _packs[packIndex];
-        decimal hitChance = PackHitChance.Current(pack.Slots.BaseHitChance, Dex.KeptCount(packIndex), _keptHitWeight, 0m);
-        var opened = PackOpener.Open(pack.Slots, pack.Cards, hitChance, _random, packIndex, _tutorialHitPackIndex, TutorialHitUsed, out bool consumed);
+        var opened = PackOpener.Open(pack.Slots, pack.Cards, HitChance(packIndex), _random, packIndex, _tutorialHitPackIndex, TutorialHitUsed, out bool consumed);
 
         // 개봉 성공 뒤 예약 출고와 현재 처리 상태 확정
         _economy.TryTakeReservation(out _);
