@@ -1,0 +1,180 @@
+using System.Linq;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+// 판매 바구니의 두 열 목록과 합계 및 정산, 카드 확대 표시
+public sealed class SaleBasketView : MonoBehaviour
+{
+    [SerializeField] private GameRunner _runner;
+    [SerializeField] private RectTransform _content;
+    [SerializeField] private RectTransform _rowTemplate;
+    [SerializeField] private RectTransform _itemTemplate;
+    [SerializeField] private ScrollRect _scrollRect;
+    [SerializeField] private Button _sellTab;
+    [SerializeField] private Button _insightTab;
+    [SerializeField] private Button _sellButton;
+    [SerializeField] private TMP_Text _totalLabel;
+    [SerializeField] private TMP_Text _sellLabel;
+    [SerializeField] private Button _previewButton;
+    [SerializeField] private CardFace _previewFace;
+
+    private Game _game;
+    private RectTransform _lastRow;
+    private int _shownCount;
+    private bool _isInsight;
+
+    public bool IsPreviewOpen => _previewButton.gameObject.activeSelf;
+
+    private void Awake()
+    {
+        // 목록 원본 숨기기
+        _rowTemplate.gameObject.SetActive(false);
+        _itemTemplate.gameObject.SetActive(false);
+    }
+
+    private void OnEnable()
+    {
+        // 버튼과 화면 갱신 연결, 판매 탭부터 시작
+        _sellTab.onClick.AddListener(SelectSell);
+        _insightTab.onClick.AddListener(SelectInsight);
+        _sellButton.onClick.AddListener(SellAll);
+        _previewButton.onClick.AddListener(ClosePreview);
+        _runner.Changed += Refresh;
+        SelectSell();
+        Refresh();
+    }
+
+    private void OnDisable()
+    {
+        // 연결 해제
+        _sellTab.onClick.RemoveListener(SelectSell);
+        _insightTab.onClick.RemoveListener(SelectInsight);
+        _sellButton.onClick.RemoveListener(SellAll);
+        _previewButton.onClick.RemoveListener(ClosePreview);
+        _runner.Changed -= Refresh;
+    }
+
+    private void Refresh()
+    {
+        // 플레이 중에만 갱신
+        if (_runner.Screen != GameScreen.Playing)
+        {
+            return;
+        }
+
+        // 바구니는 뒤에 쌓이거나 통째로 비므로, 줄었거나 판이 바뀌었을 때만 처음부터 다시 그리기
+        var basket = _runner.Game.Dex.SellBasket;
+        if (_game != _runner.Game || basket.Count < _shownCount)
+        {
+            ClearItems();
+            _game = _runner.Game;
+        }
+
+        var hasNew = _shownCount < basket.Count;
+        while (_shownCount < basket.Count)
+        {
+            AddItem(basket[_shownCount]);
+        }
+
+        if (hasNew)
+        {
+            // 행 크기 갱신 후 현재 스크롤 위치의 유효 범위 유지
+            LayoutRebuilder.ForceRebuildLayoutImmediate(_content);
+        }
+
+        _totalLabel.text = $"카드 {basket.Count}장";
+        _sellLabel.text = "판매 " + MoneyText.Format(_game.SellBasketAmount);
+        _sellButton.interactable = basket.Count > 0;
+    }
+
+    private void AddItem(OpenedCard card)
+    {
+        // 두 장마다 행 생성, 마지막 한 장도 첫 번째 칸 너비 유지
+        if (_shownCount % 2 == 0)
+        {
+            _lastRow = Instantiate(_rowTemplate, _content);
+            _lastRow.GetComponent<HorizontalLayoutGroup>().childForceExpandWidth = false;
+            _lastRow.gameObject.SetActive(true);
+        }
+
+        var item = Instantiate(_itemTemplate, _lastRow);
+        var rowLayout = _lastRow.GetComponent<HorizontalLayoutGroup>();
+        var itemLayout = item.GetComponent<LayoutElement>();
+        itemLayout.minWidth = itemLayout.preferredWidth = (_content.rect.width - rowLayout.padding.horizontal - rowLayout.spacing) / 2f;
+        itemLayout.flexibleWidth = 0f;
+        item.gameObject.SetActive(true);
+
+        // 카드 이미지와 한 장 가격
+        item.GetComponentInChildren<CardFace>().Show(card.Card, GradeOf(card), false, true);
+        item.Find("Price").GetComponent<TMP_Text>().text = MoneyText.Format(_game.CardValue(card.Card.Id));
+        item.GetComponent<Button>().onClick.AddListener(() => Preview(card));
+        _shownCount++;
+    }
+
+    private GradeRow GradeOf(OpenedCard card)
+    {
+        // 기획 표에서 등급 색과 약자 찾기
+        return _runner.Spec.Grades.First(row => row.Grade == card.Grade);
+    }
+
+    private void ClearItems()
+    {
+        // 행 제거와 스크롤 초기화
+        ClosePreview();
+        for (int i = _content.childCount - 1; i >= 0; i--)
+        {
+            var row = _content.GetChild(i).gameObject;
+            row.SetActive(false);
+            Destroy(row);
+        }
+
+        _shownCount = 0;
+        _scrollRect.StopMovement();
+        _scrollRect.verticalNormalizedPosition = 1f;
+    }
+
+    private void SelectSell()
+    {
+        // 판매 탭 선택과 확대 종료
+        _isInsight = false;
+        ClosePreview();
+        RefreshTabs();
+    }
+
+    private void SelectInsight()
+    {
+        // 카드 선택으로 확대 가능한 확인 탭 전환
+        _isInsight = true;
+        RefreshTabs();
+    }
+
+    private void RefreshTabs()
+    {
+        // 현재 탭에만 선택 색상 적용
+        _sellTab.image.color = _isInsight ? new Color(0.76f, 0.82f, 0.75f) : new Color(0.96f, 0.83f, 0.43f);
+        _insightTab.image.color = _isInsight ? new Color(0.96f, 0.83f, 0.43f) : new Color(0.76f, 0.82f, 0.75f);
+    }
+
+    private void Preview(OpenedCard card)
+    {
+        // 확인 탭에서만 고화질로 확대
+        if (_isInsight)
+        {
+            _previewButton.gameObject.SetActive(true);
+            _previewFace.Show(card.Card, GradeOf(card), true, true);
+        }
+    }
+
+    private void ClosePreview()
+    {
+        // 목록과 스크롤 위치를 유지한 확대 화면 종료
+        _previewButton.gameObject.SetActive(false);
+    }
+
+    private void SellAll()
+    {
+        // 바구니 전체 정산, 목록은 Changed를 받아 비우기
+        _runner.Settle();
+    }
+}
