@@ -49,6 +49,20 @@ public sealed class Economy
 
     public decimal IncomeRemainderSeconds { get; private set; }
 
+    // 저장된 판매액과 이월 시간 및 예약 되돌리기 (결제 없음, 보유금은 생성자로 받음)
+    internal void Restore(decimal totalSales, decimal incomeRemainderSeconds, IReadOnlyList<int> reservations)
+    {
+        // 판매액과 이월 시간 반영
+        TotalSales = totalSales;
+        IncomeRemainderSeconds = incomeRemainderSeconds;
+
+        // 산 순서대로 결제 없이 예약 추가
+        foreach (int packIndex in reservations)
+        {
+            _reservations.Enqueue(packIndex);
+        }
+    }
+
     public decimal Tick(decimal elapsedSeconds, int registeredCount, PassiveIncomeSpec spec)
     {
         // 시간과 기획 표 검사 후 현재 등록 수의 지급 단가 계산

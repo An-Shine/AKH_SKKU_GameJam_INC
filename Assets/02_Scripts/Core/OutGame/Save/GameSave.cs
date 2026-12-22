@@ -21,4 +21,27 @@ public sealed class GameSave
 
     // 0부터 셈
     public int AutoProcessPackIndex { get; set; }
+
+    public decimal Money { get; set; }
+
+    public decimal TotalSales { get; set; }
+
+    public decimal IncomeRemainderSeconds { get; set; }
+
+    // 팩 인덱스, 산 순서
+    public List<int> Reservations { get; set; }
+
+    // 도감에 등록한 카드 ID
+    public List<string> RegisteredIds { get; set; }
+
+    // 담긴 순서
+    public List<OpenedCardSave> SellBasket { get; set; }
+
+    // 팩 순서대로 히트 보관 수, 길이는 팩 수
+    public List<int> KeptHitCounts { get; set; }
+
+    public bool TutorialHitUsed { get; set; }
+
+    // 최고 카드가 없으면 null
+    public BestCardSave BestCard { get; set; }
 }

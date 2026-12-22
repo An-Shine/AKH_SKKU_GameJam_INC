@@ -5,6 +5,13 @@ public sealed class BestCardTracker
 {
     public BestCard? Best { get; private set; }
 
+    // 저장된 최고 카드 되돌리기
+    internal void Restore(BestCard? best)
+    {
+        // 시세 비교 없이 기록 교체
+        Best = best;
+    }
+
     public void Record(OpenedCard card, decimal marketPrice)
     {
         // 불완전한 카드와 음수 가격을 기록 전에 거부
