@@ -14,6 +14,7 @@ public class CardNamesTests
     [TestCase("sv02-269", "모야모")]
     [TestCase("sv10-220", "MC의 분위기 띄우기")]
     [TestCase("sv09-185", "N의 조로아크 ex")]
+    [TestCase("sv01-079", "찌리비크")]
     public void 표에_있는_카드는_한글_이름이다(string cardId, string expected)
     {
         // 실행과 확인: 한 줄에 카드가 여럿이어도 각각 찾기
