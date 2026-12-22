@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: 5f9390b9900c2bd4b9a84bfd46271cef
+guid: d8739ef7d28b16f46834b99c88ca8586
 TrueTypeFontImporter:
   externalObjects: {}
   serializedVersion: 4
@@ -9,7 +9,7 @@ TrueTypeFontImporter:
   characterPadding: 1
   includeFontData: 1
   fontNames:
-  - Pretendard
+  - ?????13
   fallbackFontReferences: []
   customCharacters: 
   fontRenderingMode: 0

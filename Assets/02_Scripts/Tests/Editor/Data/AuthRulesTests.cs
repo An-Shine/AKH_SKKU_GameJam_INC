@@ -34,19 +34,19 @@ public class AuthRulesTests
         Assert.That(AuthRules.Read(new WebResponse(200, body)).IsSuccess, Is.False);
     }
 
-    [TestCase(422, @"{""code"":422,""error_code"":""user_already_exists"",""msg"":""User already registered""}", "이미 가입된 이메일입니다. 로그인하세요")]
-    [TestCase(422, @"{""code"":422,""error_code"":""email_exists"",""msg"":""""}", "이미 가입된 이메일입니다. 로그인하세요")]
-    [TestCase(400, @"{""code"":400,""error_code"":""invalid_credentials"",""msg"":""Invalid login credentials""}", "이메일 또는 비밀번호가 맞지 않습니다")]
-    [TestCase(400, @"{""code"":400,""error_code"":""validation_failed"",""msg"":""""}", "이메일 형식과 비밀번호 길이를 확인하세요")]
-    [TestCase(400, @"{""code"":400,""error_code"":""email_address_invalid"",""msg"":""""}", "이메일 형식과 비밀번호 길이를 확인하세요")]
-    [TestCase(422, @"{""code"":422,""error_code"":""weak_password"",""msg"":""""}", "이메일 형식과 비밀번호 길이를 확인하세요")]
-    [TestCase(429, @"{""code"":429,""error_code"":""over_request_rate_limit"",""msg"":""""}", "잠시 후 다시 시도하세요")]
-    [TestCase(429, "Too Many Requests", "잠시 후 다시 시도하세요")]
-    [TestCase(0, null, "서버에 연결할 수 없습니다")]
-    [TestCase(500, @"{""error_code"":""unexpected_failure""}", "서버에 연결할 수 없습니다")]
-    [TestCase(502, "<html></html>", "서버에 연결할 수 없습니다")]
-    [TestCase(400, "{}", "서버에 연결할 수 없습니다")]
-    [TestCase(400, @"{""error_code"":7}", "서버에 연결할 수 없습니다")]
+    [TestCase(422, @"{""code"":422,""error_code"":""user_already_exists"",""msg"":""User already registered""}", AuthRules.AlreadyRegistered)]
+    [TestCase(422, @"{""code"":422,""error_code"":""email_exists"",""msg"":""""}", AuthRules.AlreadyRegistered)]
+    [TestCase(400, @"{""code"":400,""error_code"":""invalid_credentials"",""msg"":""Invalid login credentials""}", AuthRules.WrongCredentials)]
+    [TestCase(400, @"{""code"":400,""error_code"":""validation_failed"",""msg"":""""}", AuthRules.InvalidInput)]
+    [TestCase(400, @"{""code"":400,""error_code"":""email_address_invalid"",""msg"":""""}", AuthRules.InvalidInput)]
+    [TestCase(422, @"{""code"":422,""error_code"":""weak_password"",""msg"":""""}", AuthRules.InvalidInput)]
+    [TestCase(429, @"{""code"":429,""error_code"":""over_request_rate_limit"",""msg"":""""}", AuthRules.TooManyRequests)]
+    [TestCase(429, "Too Many Requests", AuthRules.TooManyRequests)]
+    [TestCase(0, null, AuthRules.Unreachable)]
+    [TestCase(500, @"{""error_code"":""unexpected_failure""}", AuthRules.Unreachable)]
+    [TestCase(502, "<html></html>", AuthRules.Unreachable)]
+    [TestCase(400, "{}", AuthRules.Unreachable)]
+    [TestCase(400, @"{""error_code"":7}", AuthRules.Unreachable)]
     public void 실패하면_원인에_맞는_안내_문구다(long status, string body, string message)
     {
         // 실행과 확인: 화면에 보일 문구

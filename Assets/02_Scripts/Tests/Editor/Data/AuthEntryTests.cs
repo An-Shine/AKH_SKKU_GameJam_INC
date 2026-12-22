@@ -45,9 +45,9 @@ public class AuthEntryTests
         Assert.That((result.Session, result.IsNewAccount), Is.EqualTo((Session, true)));
     }
 
-    [TestCase(AuthRules.AlreadyRegistered, "비밀번호가 맞지 않습니다")]
-    [TestCase(AuthRules.Unreachable, "서버에 연결할 수 없습니다")]
-    [TestCase(AuthRules.TooManyRequests, "잠시 후 다시 시도하세요")]
+    [TestCase(AuthRules.AlreadyRegistered, AuthRules.WrongPassword)]
+    [TestCase(AuthRules.Unreachable, AuthRules.Unreachable)]
+    [TestCase(AuthRules.TooManyRequests, AuthRules.TooManyRequests)]
     public void 로그인_정보가_틀리고_가입도_실패하면_원인에_맞는_문구다(string signUpMessage, string message)
     {
         // 실행과 확인: 화면에 보일 문구
