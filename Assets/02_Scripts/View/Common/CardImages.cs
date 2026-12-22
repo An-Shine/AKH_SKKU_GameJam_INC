@@ -61,20 +61,25 @@ public static class CardImages
         return loading.Task.AttachExternalCancellation(cancellationToken);
     }
 
-    // 여러 이미지를 동시 요청 수만큼 나눠 미리 받기, 실패한 것은 필요할 때 다시 받음
-    public static UniTask PreloadAsync(IEnumerable<string> cardIds, bool isLarge, int concurrency, CancellationToken cancellationToken)
+    // 여러 이미지를 동시 요청 수만큼 나눠 미리 받기, 실패한 것은 필요할 때 다시 받음, onProgress는 받은 수와 전체 수
+    public static UniTask PreloadAsync(IEnumerable<string> cardIds, bool isLarge, int concurrency, CancellationToken cancellationToken,
+        Action<int, int> onProgress = null)
     {
         // 작업자마다 남은 카드를 하나씩 꺼내 받기
         var rest = new Queue<string>(cardIds);
+        var totalCount = rest.Count;
+        var doneCount = 0;
+        onProgress?.Invoke(0, totalCount);
         async UniTask WorkAsync()
         {
             while (rest.Count > 0)
             {
                 await LoadAsync(rest.Dequeue(), isLarge, cancellationToken);
+                onProgress?.Invoke(++doneCount, totalCount);
             }
         }
 
-        return UniTask.WhenAll(Enumerable.Range(0, Math.Min(concurrency, rest.Count)).Select(_ => WorkAsync()));
+        return UniTask.WhenAll(Enumerable.Range(0, Math.Min(concurrency, totalCount)).Select(_ => WorkAsync()));
     }
 
     // 지난 판의 이미지를 메모리에서 제거

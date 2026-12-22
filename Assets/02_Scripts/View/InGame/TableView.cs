@@ -44,6 +44,9 @@ public sealed class TableView : MonoBehaviour
     [SerializeField] private RectTransform _sellZone;
     [SerializeField] private SaleBasketView _saleBasket;
 
+    // 히트 카드를 놓을 도감과 판매 패널의 테두리와 이름표
+    [SerializeField] private GameObject[] _hitGuides;
+
     // 남은 카드, 마지막이 맨 윗장
     private readonly List<CardView> _cards = new List<CardView>();
     private Game _game;
@@ -182,8 +185,8 @@ public sealed class TableView : MonoBehaviour
 
     private void ClickPack()
     {
-        // 예약이 없거나 재생 중일 때 중복 입력 차단
-        if (_runner.Screen != GameScreen.Playing || _game == null || _game.IsBusy
+        // 예약이 없거나 재생 중이거나 이미 클리어했을 때 입력 차단
+        if (_runner.Screen != GameScreen.Playing || _game == null || _game.IsBusy || !_game.CanPlay
             || _game.Reservations.Count == 0 || _isDealing || (_packOpening && _packOpening.IsPlaying))
         {
             return;
@@ -388,11 +391,23 @@ public sealed class TableView : MonoBehaviour
         _movingCard = null;
         _isPackEnlarged = false;
         _packButton.gameObject.SetActive(false);
+        SetHitGuides(false);
+    }
+
+    private void SetHitGuides(bool isVisible)
+    {
+        // 히트 카드를 어디에 놓을지 표시
+        foreach (var guide in _hitGuides)
+        {
+            guide.SetActive(isVisible);
+        }
     }
 
     private void RefreshHint()
     {
         // 지금 할 수 있는 동작 안내
+        var isHitPending = _runner.Screen == GameScreen.Playing && _cards.Count > 0 && _game.Dex.PendingHit.HasValue;
+        SetHitGuides(isHitPending);
         if (_runner.Screen != GameScreen.Playing)
         {
             return;
@@ -400,8 +415,8 @@ public sealed class TableView : MonoBehaviour
 
         if (_cards.Count > 0)
         {
-            _flowHint.text = _game.Dex.PendingHit.HasValue
-                ? "히트! 왼쪽은 보관, 오른쪽은 판매"
+            _flowHint.text = isHitPending
+                ? $"보관하면 {_runner.Spec.Packs[_game.ActivePackIndex.Value].Name}의 히트 확률이 올라요"
                 : $"카드를 눌러 뒤집기 ({_cards.Count}장 남음)";
             return;
         }

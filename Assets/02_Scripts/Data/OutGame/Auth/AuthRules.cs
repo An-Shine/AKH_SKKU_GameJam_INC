@@ -4,12 +4,12 @@ using Newtonsoft.Json.Linq;
 // 로그인 입력 검사와 서버 응답 판단
 public static class AuthRules
 {
-    public const string AlreadyRegistered = "이미 가입된 이메일입니다. 로그인하세요";
-    public const string WrongCredentials = "이메일 또는 비밀번호가 맞지 않습니다";
-    public const string WrongPassword = "비밀번호가 맞지 않습니다";
-    public const string TooManyRequests = "잠시 후 다시 시도하세요";
-    public const string Unreachable = "서버에 연결할 수 없습니다";
-    public const string InvalidInput = "이메일 형식과 비밀번호 길이를 확인하세요";
+    public const string AlreadyRegistered = "이미 가입한 이메일이에요\n다시 로그인해 주세요";
+    public const string WrongCredentials = "이메일이나 비밀번호가\n맞지 않아요";
+    public const string WrongPassword = "비밀번호가 맞지 않아요\n다시 입력해 주세요";
+    public const string TooManyRequests = "요청이 많아요\n잠시 후 다시 시도해 주세요";
+    public const string Unreachable = "서버에 연결하지 못했어요\n다시 시도해 주세요";
+    public const string InvalidInput = "이메일 형식과\n비밀번호 길이를 확인해 주세요";
 
     // 보내기 전 검사
     public static bool IsValidInput(string email, string password, int passwordMinLength)

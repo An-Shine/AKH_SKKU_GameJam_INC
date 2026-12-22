@@ -56,6 +56,9 @@ public sealed class SaleEffect
     private float _dueCoins;
     private bool _hasBurst;
 
+    // 결과 창이 없는 화면에서 터뜨리는지 여부
+    private bool _isBurstOnly;
+
     public SaleEffect()
     {
         // 확대해도 흐려지지 않는 도트 텍스처 준비
@@ -92,6 +95,7 @@ public sealed class SaleEffect
         _time = 0f;
         _dueCoins = 0f;
         _hasBurst = false;
+        _isBurstOnly = false;
         _coins.Clear();
         _papers.Clear();
         _stars.Clear();
@@ -111,6 +115,23 @@ public sealed class SaleEffect
             };
         }
 
+        Draw();
+    }
+
+    // 쏟아지거나 날아가는 동전 없이 터지는 순간부터 시작, 이후 시간은 Done부터 진행
+    public void StartBurst()
+    {
+        // 날아갈 동전이 나올 시점을 없애고 터지기 직전으로 이동
+        Start(Vector2.zero);
+        for (int i = 0; i < FlyCount; i++)
+        {
+            _flying[i].StartTime = float.PositiveInfinity;
+        }
+
+        _hasBurst = true;
+        _isBurstOnly = true;
+        _time = Done;
+        Burst();
         Draw();
     }
 
@@ -338,21 +359,29 @@ public sealed class SaleEffect
         BackTexture.SetPixels32(_dots);
         BackTexture.Apply(false);
 
-        // 창 앞: 퍼지는 테두리, 날아가는 동전, 별빛, 모서리 반짝임
+        // 창 앞: 날아가는 동전, 별빛, 창이 있을 때만 퍼지는 테두리와 모서리 반짝임
         _dots = _front;
         Array.Clear(_dots, 0, _dots.Length);
-        DrawRing((_time - Done) / 0.42f);
-        DrawRing((_time - Done - 0.1f) / 0.42f);
+        if (!_isBurstOnly)
+        {
+            DrawRing((_time - Done) / 0.42f);
+            DrawRing((_time - Done - 0.1f) / 0.42f);
+        }
+
         DrawFlying(false);
         foreach (var star in _stars)
         {
             DrawCross(star.Position, Mathf.RoundToInt(star.Size * star.Rest / star.Life), star.Color, star.Color);
         }
 
-        DrawGlint(-HalfWidth, -HalfHeight, 0f);
-        DrawGlint(HalfWidth, 3 - HalfHeight, 0.12f);
-        DrawGlint(HalfWidth - 8, HalfHeight, 0.26f);
-        DrawGlint(7 - HalfWidth, HalfHeight - 2, 0.38f);
+        if (!_isBurstOnly)
+        {
+            DrawGlint(-HalfWidth, -HalfHeight, 0f);
+            DrawGlint(HalfWidth, 3 - HalfHeight, 0.12f);
+            DrawGlint(HalfWidth - 8, HalfHeight, 0.26f);
+            DrawGlint(7 - HalfWidth, HalfHeight - 2, 0.38f);
+        }
+
         FrontTexture.SetPixels32(_dots);
         FrontTexture.Apply(false);
     }

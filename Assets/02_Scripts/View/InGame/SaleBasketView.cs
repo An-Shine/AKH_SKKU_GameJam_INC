@@ -15,7 +15,18 @@ public sealed class SaleBasketView : MonoBehaviour
     [SerializeField] private Button _insightTab;
     [SerializeField] private Button _sellButton;
     [SerializeField] private TMP_Text _totalLabel;
-    [SerializeField] private TMP_Text _sellLabel;
+    [SerializeField] private TMP_Text _amountLabel;
+
+    // 바구니가 비었을 때의 안내
+    [SerializeField] private GameObject _emptyHint;
+
+    // 고른 탭과 고르지 않은 탭의 그림과 글자색
+    [SerializeField] private TMP_Text _sellTabLabel;
+    [SerializeField] private TMP_Text _insightTabLabel;
+    [SerializeField] private Sprite _selectedTab;
+    [SerializeField] private Sprite _unselectedTab;
+    [SerializeField] private Color _selectedTextColor = new Color(0.23f, 0.11f, 0.14f);
+    [SerializeField] private Color _unselectedTextColor = new Color(1f, 0.88f, 0.78f);
     [SerializeField] private Button _previewButton;
     [SerializeField] private CardFace _previewFace;
     [SerializeField] private TMP_Text _previewLabel;
@@ -93,7 +104,8 @@ public sealed class SaleBasketView : MonoBehaviour
         }
 
         _totalLabel.text = $"카드 {basket.Count}장";
-        _sellLabel.text = "판매 " + MoneyText.Format(_game.SellBasketAmount);
+        _amountLabel.text = MoneyText.Format(_game.SellBasketAmount);
+        _emptyHint.SetActive(basket.Count == 0);
         _sellButton.interactable = basket.Count > 0;
     }
 
@@ -160,9 +172,11 @@ public sealed class SaleBasketView : MonoBehaviour
 
     private void RefreshTabs()
     {
-        // 현재 탭에만 선택 색상 적용
-        _sellTab.image.color = _isInsight ? new Color(0.76f, 0.82f, 0.75f) : new Color(0.96f, 0.83f, 0.43f);
-        _insightTab.image.color = _isInsight ? new Color(0.96f, 0.83f, 0.43f) : new Color(0.76f, 0.82f, 0.75f);
+        // 고른 탭만 종이와 이어진 밝은 그림 적용
+        _sellTab.image.sprite = _isInsight ? _unselectedTab : _selectedTab;
+        _insightTab.image.sprite = _isInsight ? _selectedTab : _unselectedTab;
+        _sellTabLabel.color = _isInsight ? _unselectedTextColor : _selectedTextColor;
+        _insightTabLabel.color = _isInsight ? _selectedTextColor : _unselectedTextColor;
     }
 
     private void Preview(OpenedCard card)

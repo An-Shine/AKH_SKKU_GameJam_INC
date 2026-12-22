@@ -379,6 +379,7 @@ public sealed class Game
     public Dex Dex { get; } = new Dex();
     public decimal Money => _economy.Money;
     public decimal TotalSales => _economy.TotalSales;
+    public decimal SalesEndingAmount => _salesEndingAmount;
     public IReadOnlyList<int> Reservations => _economy.Reservations;
     public IReadOnlyList<OpenedCard> ActiveCards { get; private set; } = Array.Empty<OpenedCard>();
     public int? ActivePackIndex { get; private set; }

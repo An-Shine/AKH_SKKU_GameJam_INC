@@ -100,10 +100,10 @@
 
 - AC-1 Given 가입·로그인·갱신의 성공 응답, When 해석하면, Then access token, refresh token, 계정 ID가 나온다.
 - AC-2 Given 성공 상태지만 세션이 없는 가입 응답(Confirm email이 켜진 경우), When 해석하면, Then 성공으로 보지 않는다.
-- AC-3 Given 이미 가입된 이메일 오류(`user_already_exists`), When 안내 문구를 고르면, Then "이미 가입된 이메일입니다. 로그인하세요"다.
-- AC-4 Given 로그인 정보 오류(`invalid_credentials`), When 안내 문구를 고르면, Then "이메일 또는 비밀번호가 맞지 않습니다"다.
-- AC-5 Given 상태 429, When 안내 문구를 고르면, Then "잠시 후 다시 시도하세요"다.
-- AC-6 Given 통신 실패, 타임아웃, 해석할 수 없는 오류 응답, When 안내 문구를 고르면, Then "서버에 연결할 수 없습니다"다.
+- AC-3 Given 이미 가입된 이메일 오류(`user_already_exists`), When 안내 문구를 고르면, Then "이미 가입한 이메일이에요 / 다시 로그인해 주세요"다.
+- AC-4 Given 로그인 정보 오류(`invalid_credentials`), When 안내 문구를 고르면, Then "이메일이나 비밀번호가 / 맞지 않아요"다.
+- AC-5 Given 상태 429, When 안내 문구를 고르면, Then "요청이 많아요 / 잠시 후 다시 시도해 주세요"다.
+- AC-6 Given 통신 실패, 타임아웃, 해석할 수 없는 오류 응답, When 안내 문구를 고르면, Then "서버에 연결하지 못했어요 / 다시 시도해 주세요"다.
 - AC-7 Given 이메일 `abc` 또는 비밀번호 5자, When 보내기 전 검사를 하면, Then 요청을 보내지 않는다. 비밀번호 6자와 `a@b.co`는 통과한다.
 
 ### 직접 확인
@@ -163,9 +163,9 @@ Core의 `GameSave`를 서버와 로컬에 저장할 JSON으로 바꾸고 되돌�
 
 - AC-1 Given 로그인 성공, When 시작하면, Then 가입 요청 없이 성공이고 새 계정이 아니다.
 - AC-2 Given 로그인 정보 오류와 가입 성공, When 시작하면, Then 성공이고 새 계정이다.
-- AC-3 Given 로그인 정보 오류와 이미 가입된 이메일 오류, When 시작하면, Then "비밀번호가 맞지 않습니다"다.
+- AC-3 Given 로그인 정보 오류와 이미 가입된 이메일 오류, When 시작하면, Then "비밀번호가 맞지 않아요 / 다시 입력해 주세요"다.
 - AC-4 Given 통신 실패나 요청 제한으로 끝난 로그인, When 시작하면, Then 가입을 시도하지 않고 그 안내 문구다.
-- AC-5 Given 로그인 정보 오류 뒤 가입이 통신 실패로 끝남, When 시작하면, Then "서버에 연결할 수 없습니다"다.
+- AC-5 Given 로그인 정보 오류 뒤 가입이 통신 실패로 끝남, When 시작하면, Then "서버에 연결하지 못했어요 / 다시 시도해 주세요"다.
 
 ### 직접 확인
 

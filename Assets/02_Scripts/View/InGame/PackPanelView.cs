@@ -8,6 +8,8 @@ using UnityEngine.UI;
 // 팩 목록의 가격과 해금 상태 및 구매, 접기 버튼과 중단 가능한 좌우 슬라이드
 public sealed class PackPanelView : MonoBehaviour
 {
+    private const float UnlockSeconds = 0.4f;
+
     [SerializeField] private GameRunner _runner;
     [SerializeField] private RectTransform _panel;
     [SerializeField] private Button _toggleButton;
@@ -20,10 +22,22 @@ public sealed class PackPanelView : MonoBehaviour
     [SerializeField] private TMP_Text[] _gradeLabels;
     [SerializeField] private TMP_Text[] _priceLabels;
     [SerializeField] private Button[] _buyButtons;
+    [SerializeField] private TMP_Text[] _buyLabels;
+    [SerializeField] private Image[] _packImages;
+
+    // 해금 전 줄을 어둡게 덮는 이미지
+    [SerializeField] private Image[] _lockCovers;
+
+    // 누를 수 없는 이유마다 다른 버튼 그림
+    [SerializeField] private Sprite _shortMoneySprite;
+    [SerializeField] private Sprite _lockedSprite;
+    [SerializeField] private Color _lockedPackColor = new Color(0.55f, 0.42f, 0.38f);
 
     private UnityAction[] _buyActions;
     private Tween _slide;
     private Tween _collectionSlide;
+    private Game _game;
+    private bool[] _wasUnlocked;
     private float _openX;
     private float _collectionOpenX;
     private bool _isCollapsed;
@@ -37,6 +51,7 @@ public sealed class PackPanelView : MonoBehaviour
             _collectionOpenX = _collection.anchoredPosition.x;
         }
         _toggleLabel.text = "<";
+        _wasUnlocked = new bool[_buyButtons.Length];
         _buyActions = new UnityAction[_buyButtons.Length];
         for (int i = 0; i < _buyButtons.Length; i++)
         {
@@ -82,6 +97,8 @@ public sealed class PackPanelView : MonoBehaviour
 
         // 해금 전에는 필요한 누적 판매액, 해금 뒤에는 지금 히트 확률 표시
         var game = _runner.Game;
+        var isNewGame = _game != game;
+        _game = game;
         for (int i = 0; i < _buyButtons.Length; i++)
         {
             var price = game.Packs[i].Price;
@@ -92,7 +109,26 @@ public sealed class PackPanelView : MonoBehaviour
                 ? "히트 " + (game.HitChance(i) * 100m).ToString("0.0", CultureInfo.InvariantCulture) + "%"
                 : "해금 " + MoneyText.Format(price.UnlockCost.GetValueOrDefault());
             _buyButtons[i].interactable = isUnlocked && game.Money >= price.Price;
+            _buyLabels[i].text = isUnlocked ? "구매" : "잠김";
+            var sprites = _buyButtons[i].spriteState;
+            sprites.disabledSprite = isUnlocked ? _shortMoneySprite : _lockedSprite;
+            _buyButtons[i].spriteState = sprites;
+            if (isNewGame || _wasUnlocked[i] != isUnlocked)
+            {
+                ShowLock(i, !isUnlocked, isNewGame ? 0f : UnlockSeconds);
+            }
+
+            _wasUnlocked[i] = isUnlocked;
         }
+    }
+
+    private void ShowLock(int packIndex, bool isLocked, float seconds)
+    {
+        // 해금되면 덮개가 걷히며 팩이 밝아지기
+        _lockCovers[packIndex].DOKill();
+        _packImages[packIndex].DOKill();
+        _lockCovers[packIndex].DOFade(isLocked ? 1f : 0f, seconds).SetUpdate(true);
+        _packImages[packIndex].DOColor(isLocked ? _lockedPackColor : Color.white, seconds).SetUpdate(true);
     }
 
     private void Toggle()

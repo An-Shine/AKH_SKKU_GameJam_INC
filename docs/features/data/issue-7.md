@@ -11,9 +11,9 @@
 | Data/OutGame/Auth/AuthEntry.cs | 로그인하고, 로그인 정보가 틀렸다고 할 때만 가입하는 흐름 |
 | Data/OutGame/Auth/AuthClient.cs | `SignUpAsync`와 `SignInAsync`를 `EnterAsync` 하나로 합침 |
 | Data/OutGame/Auth/AuthResult.cs | "회원가입 완료"를 보여 줄지 아는 `IsNewAccount` 추가 |
-| Data/OutGame/Auth/AuthRules.cs | "비밀번호가 맞지 않습니다" 추가 |
+| Data/OutGame/Auth/AuthRules.cs | "비밀번호가 맞지 않아요 / 다시 입력해 주세요" 추가 |
 
-이슈 4의 "이미 가입된 이메일입니다. 로그인하세요"와 "이메일 또는 비밀번호가 맞지 않습니다"는 이제 화면에 나오지 않고 두 경우를 구분하는 데만 쓴다.
+이슈 4의 "이미 가입한 이메일이에요"와 "이메일이나 비밀번호가 맞지 않아요"는 이제 화면에 나오지 않고 두 경우를 구분하는 데만 쓴다.
 
 ## 완료 조건 대조
 
