@@ -6,6 +6,7 @@ public static class AuthRules
 {
     public const string AlreadyRegistered = "이미 가입된 이메일입니다. 로그인하세요";
     public const string WrongCredentials = "이메일 또는 비밀번호가 맞지 않습니다";
+    public const string WrongPassword = "비밀번호가 맞지 않습니다";
     public const string TooManyRequests = "잠시 후 다시 시도하세요";
     public const string Unreachable = "서버에 연결할 수 없습니다";
     public const string InvalidInput = "이메일 형식과 비밀번호 길이를 확인하세요";

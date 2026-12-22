@@ -26,16 +26,13 @@ public sealed class AuthClient
     // 로그인한 계정, 로그인 전이면 null
     public AuthSession Session { get; private set; }
 
-    public UniTask<AuthResult> SignUpAsync(string email, string password, CancellationToken cancellationToken)
+    // 로그인하고 없는 계정이면 가입
+    public UniTask<AuthResult> EnterAsync(string email, string password, CancellationToken cancellationToken)
     {
-        // 가입하면 바로 로그인 상태
-        return SendCredentialsAsync("signup", email, password, cancellationToken);
-    }
-
-    public UniTask<AuthResult> SignInAsync(string email, string password, CancellationToken cancellationToken)
-    {
-        // 이메일과 비밀번호로 로그인
-        return SendCredentialsAsync("token?grant_type=password", email, password, cancellationToken);
+        // 로그인과 가입 모두 성공하면 바로 로그인 상태
+        return AuthEntry.EnterAsync(
+            () => SendCredentialsAsync("token?grant_type=password", email, password, cancellationToken),
+            () => SendCredentialsAsync("signup", email, password, cancellationToken));
     }
 
     // 저장한 토큰으로 자동 로그인하거나 만료된 세션 갱신
