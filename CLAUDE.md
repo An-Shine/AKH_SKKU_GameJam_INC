@@ -37,7 +37,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 | 세이브 | Save |
 | 기획 표 | Spec |
 
-Core의 `Game`은 게임 상태와 동작을, View의 `GameRunner`는 조립과 자동 처리 타이밍을 맡는다. Core의 저장소 인터페이스는 카드 데이터 `ICardSource`, 기획 표 `ISpecSource`, 세이브 `ISaveStorage`, 랭킹 `IRanking`이다.
+Core의 `Game`은 게임 상태와 동작을, View의 `GameRunner`는 조립과 자동 처리 타이밍을 맡는다. 저장소 인터페이스는 만들지 않는다. 구현이 하나씩뿐이라 `GameRunner`가 Data 클래스를 바로 쓴다(2026-12-22 결정).
 
 ## 파일 자리
 
@@ -45,7 +45,7 @@ Core의 `Game`은 게임 상태와 동작을, View의 `GameRunner`는 조립과 
 - 씬은 `Assets/01_Scenes/GameScene.unity`에 둔다.
 - 기획·설계는 `docs/`, 기능별 이슈는 `docs/features/{기능}/`에 둔다. 서버 테이블·RLS는 `supabase/migrations/`, Edge Function은 `supabase/functions/`에 둔다.
 - 하네스는 `.claude/` 아래 `settings.json`, `hooks/`, `skills/`, `agents/ac-verifier.md`에 둔다. 커밋 검사는 `.husky/`, `dotnet-tools.json`, `Tools/Lint/Lint.csproj`에 둔다.
-- Core는 규칙·게임 상태와 동작·저장소 인터페이스를, Data는 외부 데이터 연결과 저장 구현을, View는 화면·연출과 `GameRunner`를 맡는다. 참조 방향은 View → Core ← Data이며 View는 조립을 위해 Data도 참조한다. Core는 asmdef의 `noEngineReferences`로 Unity 의존성을 막고 동기 코드로 작성한다. 난수는 Core 밖에서 넣고, 비동기는 Data와 View에서 처리한다. `GameRunner`에서 `new`로 조립한다.
+- Core는 규칙·게임 상태와 동작·저장 데이터 형태를, Data는 외부 데이터 연결과 저장 구현을, View는 화면·연출과 `GameRunner`를 맡는다. 참조 방향은 View → Core ← Data이며 View는 조립을 위해 Data도 참조한다. Core는 asmdef의 `noEngineReferences`로 Unity 의존성을 막고 동기 코드로 작성한다. 난수는 Core 밖에서 넣고, 비동기는 Data와 View에서 처리한다. `GameRunner`에서 `new`로 조립한다.
 - Unity가 생성한 파일과 폴더(`*.csproj`, `*.sln`, `Library`, `Temp`, `Logs`, `UserSettings`)는 손으로 고치지 않는다. 씬·프리팹 수정과 에셋 이동은 Unity Editor에서 하고, `.meta` 파일은 에셋과 함께 관리한다.
 
 ## Git
@@ -69,7 +69,7 @@ Microsoft .NET 코딩 컨벤션을 따른다.
 | private 필드 | _camelCase | _totalSales |
 | 매개변수·지역 변수 | camelCase | roll |
 | const·static readonly | PascalCase | CardsPerPack |
-| 인터페이스 | I + PascalCase | ICardSource |
+| 인터페이스 | I + PascalCase | IRandomSource |
 | 들여쓰기 | 공백 4칸 | |
 | 중괄호 | 새 줄에서 연다 | |
 
