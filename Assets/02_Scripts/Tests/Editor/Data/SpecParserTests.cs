@@ -6,11 +6,11 @@ public class SpecParserTests
 {
     // 기본값과 구분되도록 이름과 수치 하나씩을 바꾼 서버 응답
     private const string Packs = @"[
-        {""pack_order"":5,""name"":""서버 미스틱"",""fixed_grades"":[5,5,6,6],""normal_grade"":7,""hit_grade"":8,""base_hit_probability"":0.05000,""target_ratio"":1.190,""unlock_multiplier"":65.200,""grade_counts"":{""5"":6,""6"":5,""7"":3,""8"":2}},
-        {""pack_order"":1,""name"":""서버 레어"",""fixed_grades"":[1,1,1,2],""normal_grade"":3,""hit_grade"":5,""base_hit_probability"":0.03000,""target_ratio"":1.340,""unlock_multiplier"":null,""grade_counts"":{""1"":8,""2"":5,""3"":3,""5"":2}},
-        {""pack_order"":3,""name"":""서버 유니크"",""fixed_grades"":[3,3,4,4],""normal_grade"":5,""hit_grade"":7,""base_hit_probability"":0.02500,""target_ratio"":1.260,""unlock_multiplier"":22.700,""grade_counts"":{""3"":8,""4"":5,""5"":3,""7"":2}},
-        {""pack_order"":2,""name"":""서버 에픽"",""fixed_grades"":[2,2,3,3],""normal_grade"":4,""hit_grade"":6,""base_hit_probability"":0.03000,""target_ratio"":1.270,""unlock_multiplier"":12.500,""grade_counts"":{""2"":8,""3"":5,""4"":3,""6"":2}},
-        {""pack_order"":4,""name"":""서버 레전더리"",""fixed_grades"":[4,4,5,5],""normal_grade"":6,""hit_grade"":8,""base_hit_probability"":0.02000,""target_ratio"":1.230,""unlock_multiplier"":46.300,""grade_counts"":{""4"":8,""5"":5,""6"":3,""8"":2}}]";
+        {""pack_order"":5,""fever_limit"":11,""name"":""서버 미스틱"",""fixed_grades"":[5,5,6,6],""normal_grade"":7,""hit_grade"":8,""base_hit_probability"":0.05000,""target_ratio"":1.190,""unlock_multiplier"":65.200,""grade_counts"":{""5"":6,""6"":5,""7"":3,""8"":2}},
+        {""pack_order"":1,""fever_limit"":10,""name"":""서버 레어"",""fixed_grades"":[1,1,1,2],""normal_grade"":3,""hit_grade"":5,""base_hit_probability"":0.03000,""target_ratio"":1.340,""unlock_multiplier"":null,""grade_counts"":{""1"":8,""2"":5,""3"":3,""5"":2}},
+        {""pack_order"":3,""fever_limit"":15,""name"":""서버 유니크"",""fixed_grades"":[3,3,4,4],""normal_grade"":5,""hit_grade"":7,""base_hit_probability"":0.02500,""target_ratio"":1.260,""unlock_multiplier"":22.700,""grade_counts"":{""3"":8,""4"":5,""5"":3,""7"":2}},
+        {""pack_order"":2,""fever_limit"":12,""name"":""서버 에픽"",""fixed_grades"":[2,2,3,3],""normal_grade"":4,""hit_grade"":6,""base_hit_probability"":0.03000,""target_ratio"":1.270,""unlock_multiplier"":12.500,""grade_counts"":{""2"":8,""3"":5,""4"":3,""6"":2}},
+        {""pack_order"":4,""fever_limit"":15,""name"":""서버 레전더리"",""fixed_grades"":[4,4,5,5],""normal_grade"":6,""hit_grade"":8,""base_hit_probability"":0.02000,""target_ratio"":1.230,""unlock_multiplier"":46.300,""grade_counts"":{""4"":8,""5"":5,""6"":3,""8"":2}}]";
 
     private const string Grades = @"[
         {""grade"":1,""rarity"":""Common"",""label"":""C"",""display_color"":""회색"",""fixed_price"":0.11,""uses_market_price"":false,""base_market_price"":null},
@@ -89,6 +89,20 @@ public class SpecParserTests
     }
 
     [Test]
+    public void Fever_천장은_서버_값을_쓰고_기본값은_10_12_15_15_10이다()
+    {
+        Assert.That(Parse().Packs.Select(pack => pack.Slots.FeverLimit), Is.EqualTo(new[] { 10, 12, 15, 15, 11 }));
+        Assert.That(Parse(packs: null).Packs.Select(pack => pack.Slots.FeverLimit), Is.EqualTo(new[] { 10, 12, 15, 15, 10 }));
+    }
+
+    [Test]
+    public void Fever_천장_열이_없으면_나머지는_서버_값이고_천장만_기본값이다()
+    {
+        var spec = Parse(packs: Replace(Packs, @"""fever_limit"":11,", ""));
+        Assert.That((spec.Packs[4].Name, spec.Packs[4].Slots.FeverLimit), Is.EqualTo(("서버 미스틱", 10)));
+    }
+
+    [Test]
     public void 에픽_팩의_등급별_수록_수가_표와_같다()
     {
         var counts = Parse().Packs[1].Cards.CardCountByGrade.OrderBy(pair => pair.Key).Select(pair => $"{pair.Key}:{pair.Value}");
@@ -118,6 +132,7 @@ public class SpecParserTests
 
     [TestCase(@"""base_hit_probability"":0.02500", @"""base_hit_probability"":1.01")]
     [TestCase(@"""base_hit_probability"":0.02500", @"""base_hit_probability"":-0.01")]
+    [TestCase(@"""fever_limit"":12", @"""fever_limit"":0")]
     [TestCase(@"""target_ratio"":1.260", @"""target_ratio"":1")]
     [TestCase(@"{""3"":8,""4"":5", @"{""3"":0,""4"":5")]
     [TestCase(@"{""3"":8,""4"":5", @"{""3"":8,""9"":5,""4"":5")]

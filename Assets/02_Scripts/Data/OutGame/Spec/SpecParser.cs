@@ -10,6 +10,9 @@ public static class SpecParser
     private const int GradeCount = 8;
     private const int FixedSlotCount = 4;
 
+    // 서버 packs 표에 fever_limit 열이 없을 때 쓰는 팩 순서별 Fever 천장
+    private static readonly int[] DefaultFeverLimits = { 10, 12, 15, 15, 10 };
+
     public static GameSpec Parse(string packsJson, string gradesJson, string settingsJson, string tiersJson)
     {
         // 표마다 따로 해석하고 실패한 표만 같은 해석 코드로 기본값 읽기
@@ -32,13 +35,14 @@ public static class SpecParser
             return null;
         }
         return rows.Select(row => new PackRow(row.Name,
-            new PackSlots(row.FixedGrades, row.NormalGrade, row.HitGrade, row.BaseHitChance),
+            new PackSlots(row.FixedGrades, row.NormalGrade, row.HitGrade, row.BaseHitChance,
+                row.FeverLimit ?? DefaultFeverLimits[row.Order - 1]),
             new PackSpec(row.GradeCounts), row.TargetRatio, row.UnlockMultiplier)).ToArray();
     }
 
     private static bool IsValid(PackJson row)
     {
-        // 확률과 비율 및 수록 수 범위, 슬롯 등급의 수록 여부, 첫 팩만 해금 배수가 없는지 검사
+        // 확률과 천장, 비율 및 수록 수 범위, 슬롯 등급의 수록 여부, 첫 팩만 해금 배수가 없는지 검사
         return !string.IsNullOrEmpty(row.Name)
             && row.FixedGrades != null
             && row.FixedGrades.Count == FixedSlotCount
@@ -46,6 +50,7 @@ public static class SpecParser
             && row.GradeCounts.All(pair => pair.Key >= 1 && pair.Key <= GradeCount && pair.Value >= 1)
             && row.FixedGrades.Append(row.NormalGrade).Append(row.HitGrade).All(row.GradeCounts.ContainsKey)
             && row.BaseHitChance >= 0m && row.BaseHitChance <= 1m
+            && (row.FeverLimit == null || row.FeverLimit >= 1)
             && row.TargetRatio > 1m
             && (row.Order == 1 ? row.UnlockMultiplier == null : row.UnlockMultiplier > 0m);
     }
@@ -164,6 +169,7 @@ public static class SpecParser
         [JsonProperty("normal_grade")] public int NormalGrade { get; set; }
         [JsonProperty("hit_grade")] public int HitGrade { get; set; }
         [JsonProperty("base_hit_probability")] public decimal BaseHitChance { get; set; }
+        [JsonProperty("fever_limit", Required = Required.Default)] public int? FeverLimit { get; set; }
         [JsonProperty("target_ratio")] public decimal TargetRatio { get; set; }
         [JsonProperty("unlock_multiplier", Required = Required.AllowNull)] public decimal? UnlockMultiplier { get; set; }
         [JsonProperty("grade_counts")] public Dictionary<int, int> GradeCounts { get; set; }

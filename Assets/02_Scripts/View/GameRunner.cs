@@ -416,7 +416,7 @@ public sealed class GameRunner : MonoBehaviour
             return;
         }
 
-        if (Game.TryRestore(load.Save, _random, out var game))
+        if (Game.TryRestore(load.Save, _random, out var game, Spec.Packs.Select(pack => pack.Slots.FeverLimit).ToArray()))
         {
             Game = game;
             PreloadImagesAsync().Forget();

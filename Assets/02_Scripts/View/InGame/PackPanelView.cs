@@ -5,10 +5,16 @@ using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.UI;
 
-// 팩 목록의 가격과 해금 상태 및 구매, 접기 버튼과 중단 가능한 좌우 슬라이드
+// 팩 목록의 가격과 해금 상태 및 구매, Fever 게이지, 접기 버튼과 중단 가능한 좌우 슬라이드
 public sealed class PackPanelView : MonoBehaviour
 {
     private const float UnlockSeconds = 0.4f;
+    private const float FeverFillSeconds = 0.25f;
+    private const float FeverPulseSeconds = 0.5f;
+    private const float FeverGlowMinAlpha = 0.35f;
+
+    // 게이지 안쪽의 도트 칸 수
+    private const float FeverFillSteps = 40f;
 
     [SerializeField] private GameRunner _runner;
     [SerializeField] private RectTransform _panel;
@@ -27,6 +33,12 @@ public sealed class PackPanelView : MonoBehaviour
 
     // 해금 전 줄을 어둡게 덮는 이미지
     [SerializeField] private Image[] _lockCovers;
+
+    // 구매 버튼 아래 Fever 게이지와 채움, 숫자, 가득 찼을 때의 빛
+    [SerializeField] private GameObject[] _feverGauges;
+    [SerializeField] private Image[] _feverFills;
+    [SerializeField] private TMP_Text[] _feverLabels;
+    [SerializeField] private Image[] _feverGlows;
 
     // 누를 수 없는 이유마다 다른 버튼 그림
     [SerializeField] private Sprite _shortMoneySprite;
@@ -85,6 +97,11 @@ public sealed class PackPanelView : MonoBehaviour
         _runner.Changed -= Refresh;
         _slide?.Kill();
         _collectionSlide?.Kill();
+        for (int i = 0; i < _feverGlows.Length; i++)
+        {
+            _feverFills[i].DOKill();
+            ShowFeverGlow(i, false);
+        }
     }
 
     private void Refresh()
@@ -113,12 +130,50 @@ public sealed class PackPanelView : MonoBehaviour
             var sprites = _buyButtons[i].spriteState;
             sprites.disabledSprite = isUnlocked ? _shortMoneySprite : _lockedSprite;
             _buyButtons[i].spriteState = sprites;
+            ShowFever(i, isUnlocked, isNewGame ? 0f : FeverFillSeconds);
             if (isNewGame || _wasUnlocked[i] != isUnlocked)
             {
                 ShowLock(i, !isUnlocked, isNewGame ? 0f : UnlockSeconds);
             }
 
             _wasUnlocked[i] = isUnlocked;
+        }
+    }
+
+    private void ShowFever(int packIndex, bool isUnlocked, float seconds)
+    {
+        // 해금한 팩만 게이지를 도트 칸 단위로 채우고, 가득 차면 숫자 대신 확정 표시
+        var count = _game.FeverCount(packIndex);
+        var limit = _game.Packs[packIndex].Slots.FeverLimit;
+        var isFull = _game.IsFeverFull(packIndex);
+        var isShown = isUnlocked && limit > 0;
+        _feverGauges[packIndex].SetActive(isShown);
+        ShowFeverGlow(packIndex, isShown && isFull);
+        if (!isShown)
+        {
+            return;
+        }
+
+        _feverLabels[packIndex].text = isFull ? "확정!" : count + "/" + limit;
+        _feverFills[packIndex].DOKill();
+        _feverFills[packIndex].DOFillAmount(Mathf.Round(FeverFillSteps * count / limit) / FeverFillSteps, seconds).SetUpdate(true);
+    }
+
+    private void ShowFeverGlow(int packIndex, bool isOn)
+    {
+        // 켜고 끌 때만 깜빡임을 새로 시작하거나 정리
+        var glow = _feverGlows[packIndex];
+        if (glow.enabled == isOn)
+        {
+            return;
+        }
+
+        glow.DOKill();
+        glow.enabled = isOn;
+        if (isOn)
+        {
+            glow.color = new Color(glow.color.r, glow.color.g, glow.color.b, 1f);
+            glow.DOFade(FeverGlowMinAlpha, FeverPulseSeconds).SetEase(Ease.InOutSine).SetLoops(-1, LoopType.Yoyo).SetUpdate(true);
         }
     }
 

@@ -19,6 +19,7 @@ public sealed class Game
     private readonly int _tutorialHitPackIndex;
     private readonly decimal _salesEndingAmount;
     private readonly int _autoProcessPackIndex;
+    private readonly int[] _feverCounts;
     private readonly BestCardTracker _bestCardTracker = new BestCardTracker();
 
     public Game(IReadOnlyList<GamePack> packs, IReadOnlyDictionary<string, decimal> cardValues,
@@ -81,6 +82,7 @@ public sealed class Game
         // 판 데이터 복사와 모든 수록 카드의 가격 확보 확인
         _packs = packs.ToArray();
         _packCards = _packs.Select(pack => pack.Cards).ToArray();
+        _feverCounts = new int[_packs.Length];
         _cardValues = new Dictionary<string, decimal>(StringComparer.Ordinal);
         foreach (var pair in cardValues)
         {
@@ -142,6 +144,7 @@ public sealed class Game
             RegisteredIds = Dex.RegisteredIds.ToList(),
             SellBasket = Dex.SellBasket.Select(ToOpenedCardSave).ToList(),
             KeptHitCounts = Enumerable.Range(0, _packs.Length).Select(Dex.KeptCount).ToList(),
+            FeverCounts = _feverCounts.ToList(),
             TutorialHitUsed = TutorialHitUsed,
             BestCard = BestCard is BestCard best
                 ? new BestCardSave
@@ -199,7 +202,8 @@ public sealed class Game
         return save != null && !save.HasCleared;
     }
 
-    public static bool TryRestore(GameSave save, IRandomSource random, out Game game)
+    // feverLimits: 지금 기획 표의 팩별 Fever 천장, 없으면 천장 없이 복원
+    public static bool TryRestore(GameSave save, IRandomSource random, out Game game, IReadOnlyList<int> feverLimits = null)
     {
         // 난수 누락은 저장 데이터와 관계없는 호출 오류로 거부
         if (random == null)
@@ -215,7 +219,7 @@ public sealed class Game
         }
 
         // 저장된 구성과 보유금으로 뽑기 없이 판 조립
-        game = new Game(save.Packs.Select(ToGamePack).ToArray(), save.CardValues, save.Money,
+        game = new Game(save.Packs.Select((pack, index) => ToGamePack(pack, feverLimits?.ElementAtOrDefault(index) ?? 0)).ToArray(), save.CardValues, save.Money,
             save.RegistrationBonusRate, save.CompletionBonusPerPack, save.KeptHitWeight, save.TutorialHitPackIndex,
             random, save.SalesEndingAmount, save.AutoProcessPackIndex);
 
@@ -233,6 +237,13 @@ public sealed class Game
             pendingHit, save.ActivePackIndex.GetValueOrDefault());
         game.Progress.Restore(save.SalesEndingAchieved, save.DexEndingAchieved);
         game.TutorialHitUsed = save.TutorialHitUsed;
+
+        // 게이지는 지금 천장까지만 되돌리고, 게이지가 없던 세이브는 0부터 시작
+        for (int i = 0; save.FeverCounts != null && i < save.FeverCounts.Count; i++)
+        {
+            game._feverCounts[i] = Math.Min(save.FeverCounts[i], game._packs[i].Slots.FeverLimit);
+        }
+
         if (save.BestCard != null)
         {
             var card = ToCandidate(save.BestCard.Card);
@@ -308,6 +319,8 @@ public sealed class Game
             && save.KeptHitCounts != null
             && save.KeptHitCounts.Count == save.Packs.Count
             && save.KeptHitCounts.All(count => count >= 0)
+            && (save.FeverCounts == null
+                || (save.FeverCounts.Count == save.Packs.Count && save.FeverCounts.All(count => count >= 0)))
             && save.RegisteredIds != null
             && save.RegisteredIds.Distinct().Count() == save.RegisteredIds.Count
             && save.RegisteredIds.All(id => ListedCards(save.Packs).Any(card => card.Id == id))
@@ -366,13 +379,13 @@ public sealed class Game
         return new OpenedCard(ToCandidate(card.Card), card.Grade, card.IsHit);
     }
 
-    private static GamePack ToGamePack(PackSave pack)
+    private static GamePack ToGamePack(PackSave pack, int feverLimit)
     {
         // 저장된 카드로 수록 목록을 만들고 슬롯과 가격 연결
         var cards = PackCardList.Restore(pack.CardsByGrade.ToDictionary(
             pair => pair.Key,
             pair => (IReadOnlyList<CardCandidate>)pair.Value.Select(ToCandidate).ToArray()));
-        var slots = new PackSlots(pack.FixedGrades, pack.NormalGrade, pack.HitGrade, pack.BaseHitChance);
+        var slots = new PackSlots(pack.FixedGrades, pack.NormalGrade, pack.HitGrade, pack.BaseHitChance, feverLimit);
         return new GamePack(slots, cards, new PackPrice(pack.Price, pack.UnlockCost));
     }
 
@@ -402,12 +415,31 @@ public sealed class Game
 
     public decimal HitChance(int packIndex)
     {
-        // 보관 가중치를 더한 지금 히트 확률
+        // 게이지가 가득 차면 확정, 아니면 보관 가중치를 더한 지금 히트 확률
+        if (IsFeverFull(packIndex))
+        {
+            return 1m;
+        }
+        return PackHitChance.Current(_packs[packIndex].Slots.BaseHitChance, Dex.KeptCount(packIndex), _keptHitWeight, 0m);
+    }
+
+    // 히트가 연속으로 안 나온 팩 수, 천장까지만 셈
+    public int FeverCount(int packIndex)
+    {
+        // 팩 목록 범위 검사
         if (packIndex < 0 || packIndex >= _packs.Length)
         {
             throw new ArgumentOutOfRangeException(nameof(packIndex));
         }
-        return PackHitChance.Current(_packs[packIndex].Slots.BaseHitChance, Dex.KeptCount(packIndex), _keptHitWeight, 0m);
+        return _feverCounts[packIndex];
+    }
+
+    // 다음에 여는 팩의 히트 확정 여부
+    public bool IsFeverFull(int packIndex)
+    {
+        // 천장이 0이면 확정 없음
+        int count = FeverCount(packIndex);
+        return count > 0 && count >= _packs[packIndex].Slots.FeverLimit;
     }
 
     public decimal Tick(decimal elapsedSeconds, PassiveIncomeSpec spec)
@@ -457,7 +489,7 @@ public sealed class Game
             return false;
         }
 
-        // 보관 가중치와 튜토리얼 확정을 기존 개봉 규칙에 전달
+        // 보관 가중치와 게이지 및 튜토리얼 확정을 기존 개봉 규칙에 전달
         int packIndex = reservations[0];
         var pack = _packs[packIndex];
         var opened = PackOpener.Open(pack.Slots, pack.Cards, HitChance(packIndex), _random, packIndex, _tutorialHitPackIndex, TutorialHitUsed, out bool consumed);
@@ -494,6 +526,7 @@ public sealed class Game
         decimal bonus = Dex.Receive(ActivePackIndex.Value, card, _cardValues[card.Card.Id], _registrationBonusRate);
         _economy.AddRegistrationBonus(bonus);
         NextCardIndex++;
+        CountFever(card.IsHit);
         FinishPackIfReady();
         EvaluateProgress();
         return true;
@@ -530,6 +563,16 @@ public sealed class Game
         // 엔딩 달성 기록과 현재 팩 및 히트 선택의 유휴 여부 전달
         Progress?.Evaluate(TotalSales, _packCards.All(cards => Dex.IsPackComplete(cards)),
             !IsBusy && !Dex.PendingHit.HasValue);
+    }
+
+    private void CountFever(bool isHit)
+    {
+        // 마지막 카드까지 확인한 팩만 히트면 0, 아니면 천장까지 1 증가
+        if (NextCardIndex == ActiveCards.Count)
+        {
+            int packIndex = ActivePackIndex.Value;
+            _feverCounts[packIndex] = isHit ? 0 : Math.Min(_feverCounts[packIndex] + 1, _packs[packIndex].Slots.FeverLimit);
+        }
     }
 
     private void FinishPackIfReady()

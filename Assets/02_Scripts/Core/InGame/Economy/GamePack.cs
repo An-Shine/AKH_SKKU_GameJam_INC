@@ -31,7 +31,8 @@ public sealed class GamePack
         }
 
         // 외부 고정 슬롯 배열 변경과 분리한 구성 보관
-        Slots = new PackSlots(slots.FixedGrades.ToArray(), slots.NormalGrade, slots.HitGrade, slots.BaseHitChance);
+        Slots = new PackSlots(slots.FixedGrades.ToArray(), slots.NormalGrade, slots.HitGrade, slots.BaseHitChance,
+            slots.FeverLimit);
         Cards = cards;
         Price = price;
     }
