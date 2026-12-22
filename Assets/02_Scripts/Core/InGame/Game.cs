@@ -6,6 +6,7 @@ using System.Linq;
 public sealed class Game
 {
     private const int MaxGrade = 8;
+    private const int CardsPerPack = 5;
 
     private readonly GamePack[] _packs;
     private readonly PackCardList[] _packCards;
@@ -124,6 +125,8 @@ public sealed class Game
         // 판 설정과 팩 구성 및 진행 상태를 복사해 저장 데이터로 변환
         return new GameSave
         {
+            Version = GameSave.CurrentVersion,
+            HasCleared = Progress.HasCleared,
             Packs = _packs.Select(ToPackSave).ToList(),
             CardValues = new Dictionary<string, decimal>(_cardValues),
             RegistrationBonusRate = _registrationBonusRate,
@@ -189,8 +192,28 @@ public sealed class Game
         return new OpenedCardSave { Card = ToCardSave(card.Card), Grade = card.Grade, IsHit = card.IsHit };
     }
 
+    // 저장 데이터가 있고 클리어하지 않은 판인지 판정
+    public static bool CanResume(GameSave save)
+    {
+        // 버전과 내용은 복원에서 검사
+        return save != null && !save.HasCleared;
+    }
+
     public static bool TryRestore(GameSave save, IRandomSource random, out Game game)
     {
+        // 난수 누락은 저장 데이터와 관계없는 호출 오류로 거부
+        if (random == null)
+        {
+            throw new ArgumentNullException(nameof(random));
+        }
+
+        // 깨진 데이터는 판을 만들기 전에 실패 처리
+        game = null;
+        if (!IsValidSave(save))
+        {
+            return false;
+        }
+
         // 저장된 구성과 보유금으로 뽑기 없이 판 조립
         game = new Game(save.Packs.Select(ToGamePack).ToArray(), save.CardValues, save.Money,
             save.RegistrationBonusRate, save.CompletionBonusPerPack, save.KeptHitWeight, save.TutorialHitPackIndex,
@@ -216,6 +239,119 @@ public sealed class Game
             game._bestCardTracker.Restore(new BestCard(new OpenedCard(card, save.BestCard.Grade, false), save.BestCard.MarketPrice));
         }
         return true;
+    }
+
+    private static bool IsValidSave(GameSave save)
+    {
+        // 이어할 수 있는 지금 버전인지 본 뒤 팩 구성부터 차례로 검사
+        return CanResume(save)
+            && save.Version == GameSave.CurrentVersion
+            && HasValidPacks(save)
+            && HasValidRules(save)
+            && HasValidProgress(save)
+            && HasValidActiveCards(save);
+    }
+
+    private static bool HasValidPacks(GameSave save)
+    {
+        // 팩 구성과 가격이 있고 첫 팩만 해금 금액이 없으며 수록 카드마다 가격이 있는지 검사
+        return save.Packs != null
+            && save.CardValues != null
+            && save.CardValues.Values.All(value => value >= 0m)
+            && save.Packs.Count > 0
+            && save.Packs.All(IsValidPack)
+            && save.Packs.Select((pack, index) => pack.UnlockCost.HasValue == index > 0).All(valid => valid)
+            && ListedCards(save.Packs).All(card => save.CardValues.ContainsKey(card.Id));
+    }
+
+    private static IEnumerable<CardSave> ListedCards(IEnumerable<PackSave> packs)
+    {
+        // 모든 팩의 모든 등급 수록 카드 나열
+        return packs.SelectMany(pack => pack.CardsByGrade.Values).SelectMany(cards => cards);
+    }
+
+    private static bool IsValidPack(PackSave pack)
+    {
+        // 수록 목록과 슬롯 및 가격이 팩 생성자의 허용 범위인지 검사
+        return pack != null
+            && pack.FixedGrades != null
+            && pack.CardsByGrade != null
+            && pack.CardsByGrade.All(pair => pair.Key >= 1 && pair.Key <= MaxGrade && pair.Value != null
+                && pair.Value.All(card => card != null && !string.IsNullOrEmpty(card.Id)))
+            && pack.FixedGrades.Count == CardsPerPack - 1
+            && pack.FixedGrades.Append(pack.NormalGrade).Append(pack.HitGrade)
+                .All(grade => pack.CardsByGrade.TryGetValue(grade, out var cards) && cards.Count > 0)
+            && pack.BaseHitChance >= 0m && pack.BaseHitChance <= 1m
+            && pack.Price > 0m
+            && pack.UnlockCost.GetValueOrDefault() >= 0m;
+    }
+
+    private static bool HasValidRules(GameSave save)
+    {
+        // 규칙 값이 판 생성자의 허용 범위인지 검사
+        return save.RegistrationBonusRate >= 0m && save.RegistrationBonusRate <= 1m
+            && save.CompletionBonusPerPack >= 0m
+            && save.KeptHitWeight >= 0m
+            && save.SalesEndingAmount > 0m
+            && IsPackIndex(save, save.TutorialHitPackIndex)
+            && IsPackIndex(save, save.AutoProcessPackIndex);
+    }
+
+    private static bool HasValidProgress(GameSave save)
+    {
+        // 돈과 예약 및 보관 수의 범위, 도감과 바구니 및 최고 카드의 수록 여부 검사
+        return save.Money >= 0m
+            && save.TotalSales >= 0m
+            && save.IncomeRemainderSeconds >= 0m
+            && save.Reservations != null
+            && save.Reservations.All(packIndex => IsPackIndex(save, packIndex))
+            && save.KeptHitCounts != null
+            && save.KeptHitCounts.Count == save.Packs.Count
+            && save.KeptHitCounts.All(count => count >= 0)
+            && save.RegisteredIds != null
+            && save.RegisteredIds.Distinct().Count() == save.RegisteredIds.Count
+            && save.RegisteredIds.All(id => ListedCards(save.Packs).Any(card => card.Id == id))
+            && save.SellBasket != null
+            && save.SellBasket.All(card => card != null && IsListed(save.Packs, card.Card, card.Grade))
+            && (save.BestCard == null
+                || (save.BestCard.MarketPrice >= 0m && IsListed(save.Packs, save.BestCard.Card, save.BestCard.Grade)));
+    }
+
+    private static bool HasValidActiveCards(GameSave save)
+    {
+        // 뽑힌 카드의 수록 여부를 본 뒤 처리 중과 유휴를 나눠 검사
+        return save.ActiveCards != null
+            && save.ActiveCards.All(card => card != null && IsListed(save.Packs, card.Card, card.Grade))
+            && (save.ActivePackIndex is int packIndex
+                ? IsValidProcessing(save, packIndex)
+                : !save.HitPending && save.NextCardIndex == save.ActiveCards.Count);
+    }
+
+    private static bool IsValidProcessing(GameSave save, int packIndex)
+    {
+        // 처리 중인 팩의 5장과 처리한 장수 범위 검사
+        // 히트 대기면 마지막으로 처리한 카드가 히트, 아니면 남은 카드가 있어야 함
+        return IsPackIndex(save, packIndex)
+            && save.ActiveCards.Count == CardsPerPack
+            && save.ActiveCards.All(card => IsListed(new[] { save.Packs[packIndex] }, card.Card, card.Grade))
+            && save.NextCardIndex >= 0
+            && save.NextCardIndex <= CardsPerPack
+            && (save.HitPending
+                ? save.NextCardIndex > 0 && save.ActiveCards[save.NextCardIndex - 1].IsHit
+                : save.NextCardIndex < CardsPerPack);
+    }
+
+    private static bool IsPackIndex(GameSave save, int packIndex)
+    {
+        // 저장된 팩 목록 범위 검사
+        return packIndex >= 0 && packIndex < save.Packs.Count;
+    }
+
+    private static bool IsListed(IEnumerable<PackSave> packs, CardSave card, int grade)
+    {
+        // 받은 팩 중 하나라도 그 등급에 수록한 카드인지 검사
+        return card != null && packs.Any(pack =>
+            pack.CardsByGrade.TryGetValue(grade, out var cards) && cards.Any(listed => listed.Id == card.Id));
     }
 
     private static CardCandidate ToCandidate(CardSave card)

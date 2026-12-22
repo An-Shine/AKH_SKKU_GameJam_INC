@@ -3,6 +3,15 @@ using System.Collections.Generic;
 // 한 판의 저장 데이터
 public sealed class GameSave
 {
+    // 지금 저장 버전
+    public const int CurrentVersion = 1;
+
+    // 저장 버전, 빠진 데이터는 0
+    public int Version { get; set; }
+
+    // 클리어한 판(완료 세이브) 여부
+    public bool HasCleared { get; set; }
+
     public List<PackSave> Packs { get; set; }
 
     // 카드 ID → 판매가
