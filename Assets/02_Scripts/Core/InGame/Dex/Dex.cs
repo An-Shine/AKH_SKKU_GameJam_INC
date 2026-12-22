@@ -15,8 +15,9 @@ public sealed class Dex
 
     public IReadOnlyList<OpenedCard> SellBasket => _sellBasket.AsReadOnly();
 
-    // 저장된 등록과 바구니 및 보관 수 되돌리기 (등록 보너스 없음)
-    internal void Restore(IReadOnlyList<string> registeredIds, IReadOnlyList<OpenedCard> sellBasket, IReadOnlyList<int> keptCounts)
+    // 저장된 등록과 바구니 및 보관 수와 히트 대기 되돌리기 (등록 보너스 없음)
+    internal void Restore(IReadOnlyList<string> registeredIds, IReadOnlyList<OpenedCard> sellBasket, IReadOnlyList<int> keptCounts,
+        OpenedCard? pendingHit, int pendingHitPackIndex)
     {
         // 보너스 계산 없이 등록과 바구니 복사
         _registeredIds.UnionWith(registeredIds);
@@ -27,6 +28,10 @@ public sealed class Dex
         {
             _keptCountByPack[packIndex] = keptCounts[packIndex];
         }
+
+        // 선택 대기 히트와 출처 팩 반영
+        _pendingHit = pendingHit;
+        _pendingHitPackIndex = pendingHitPackIndex;
     }
 
     public void ClearSellBasket()

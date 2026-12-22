@@ -44,4 +44,20 @@ public sealed class GameSave
 
     // 최고 카드가 없으면 null
     public BestCardSave BestCard { get; set; }
+
+    // 처리 중인 팩 인덱스, 유휴면 null
+    public int? ActivePackIndex { get; set; }
+
+    // 뽑힌 순서
+    public List<OpenedCardSave> ActiveCards { get; set; }
+
+    // 처리한 장수
+    public int NextCardIndex { get; set; }
+
+    // 마지막으로 처리한 히트 카드의 선택 대기 여부
+    public bool HitPending { get; set; }
+
+    public bool SalesEndingAchieved { get; set; }
+
+    public bool DexEndingAchieved { get; set; }
 }

@@ -137,12 +137,7 @@ public sealed class Game
             IncomeRemainderSeconds = IncomeRemainderSeconds,
             Reservations = Reservations.ToList(),
             RegisteredIds = Dex.RegisteredIds.ToList(),
-            SellBasket = Dex.SellBasket.Select(card => new OpenedCardSave
-            {
-                Card = ToCardSave(card.Card),
-                Grade = card.Grade,
-                IsHit = card.IsHit
-            }).ToList(),
+            SellBasket = Dex.SellBasket.Select(ToOpenedCardSave).ToList(),
             KeptHitCounts = Enumerable.Range(0, _packs.Length).Select(Dex.KeptCount).ToList(),
             TutorialHitUsed = TutorialHitUsed,
             BestCard = BestCard is BestCard best
@@ -152,7 +147,13 @@ public sealed class Game
                     Grade = best.Grade,
                     MarketPrice = best.MarketPrice
                 }
-                : null
+                : null,
+            ActivePackIndex = ActivePackIndex,
+            ActiveCards = ActiveCards.Select(ToOpenedCardSave).ToList(),
+            NextCardIndex = NextCardIndex,
+            HitPending = Dex.PendingHit.HasValue,
+            SalesEndingAchieved = Progress.SalesEndingAchieved,
+            DexEndingAchieved = Progress.DexEndingAchieved
         };
     }
 
@@ -182,6 +183,12 @@ public sealed class Game
         return new CardSave { Id = card.Id, HasImage = card.HasImage };
     }
 
+    private static OpenedCardSave ToOpenedCardSave(OpenedCard card)
+    {
+        // 뽑힌 카드의 등급과 히트 여부를 저장 데이터로 복사
+        return new OpenedCardSave { Card = ToCardSave(card.Card), Grade = card.Grade, IsHit = card.IsHit };
+    }
+
     public static bool TryRestore(GameSave save, IRandomSource random, out Game game)
     {
         // 저장된 구성과 보유금으로 뽑기 없이 판 조립
@@ -189,11 +196,19 @@ public sealed class Game
             save.RegistrationBonusRate, save.CompletionBonusPerPack, save.KeptHitWeight, save.TutorialHitPackIndex,
             random, save.SalesEndingAmount, save.AutoProcessPackIndex);
 
+        // 처리 중인 팩과 뽑힌 카드 및 처리한 장수 되돌리기
+        game.ActivePackIndex = save.ActivePackIndex;
+        game.ActiveCards = Array.AsReadOnly(save.ActiveCards.Select(ToOpenedCard).ToArray());
+        game.NextCardIndex = save.NextCardIndex;
+
+        // 히트 대기면 마지막으로 처리한 카드를 대기 카드로 선택
+        var pendingHit = save.HitPending ? game.ActiveCards[save.NextCardIndex - 1] : (OpenedCard?)null;
+
         // 저장된 진행 상태 되돌리기
         game._economy.Restore(save.TotalSales, save.IncomeRemainderSeconds, save.Reservations);
-        game.Dex.Restore(save.RegisteredIds,
-            save.SellBasket.Select(card => new OpenedCard(ToCandidate(card.Card), card.Grade, card.IsHit)).ToArray(),
-            save.KeptHitCounts);
+        game.Dex.Restore(save.RegisteredIds, save.SellBasket.Select(ToOpenedCard).ToArray(), save.KeptHitCounts,
+            pendingHit, save.ActivePackIndex.GetValueOrDefault());
+        game.Progress.Restore(save.SalesEndingAchieved, save.DexEndingAchieved);
         game.TutorialHitUsed = save.TutorialHitUsed;
         if (save.BestCard != null)
         {
@@ -207,6 +222,12 @@ public sealed class Game
     {
         // 저장 데이터의 카드 식별 정보를 후보 카드로 복원
         return new CardCandidate(card.Id, card.HasImage);
+    }
+
+    private static OpenedCard ToOpenedCard(OpenedCardSave card)
+    {
+        // 저장 데이터의 등급과 히트 여부로 뽑힌 카드 복원
+        return new OpenedCard(ToCandidate(card.Card), card.Grade, card.IsHit);
     }
 
     private static GamePack ToGamePack(PackSave pack)

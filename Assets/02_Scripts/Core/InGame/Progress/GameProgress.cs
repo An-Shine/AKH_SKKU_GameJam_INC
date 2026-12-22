@@ -54,6 +54,14 @@ public sealed class GameProgress
         _salesEndingAmount = salesEndingAmount;
     }
 
+    // 저장된 엔딩 달성 기록 되돌리기 (클리어 판정 없음)
+    internal void Restore(bool salesEndingAchieved, bool dexEndingAchieved)
+    {
+        // 달성 기록만 반영하고 클리어는 다음 유휴 평가에 맡김
+        SalesEndingAchieved = salesEndingAchieved;
+        DexEndingAchieved = dexEndingAchieved;
+    }
+
     public bool IsAutoProcessUnlocked(decimal totalSales)
     {
         // 대상 팩의 해금 판정과 같은 판매액 기준 사용
