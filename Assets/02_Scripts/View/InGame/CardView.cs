@@ -75,6 +75,7 @@ public sealed class CardView : MonoBehaviour, IPointerClickHandler,
             _dragLayer, eventData.position, null, out Vector2 pointerPosition);
         _pointerOffset = _rectTransform.anchoredPosition - pointerPosition;
         _isDragging = true;
+        SoundPlayer.Play(Sound.HitPickUp);
     }
 
     public void OnDrag(PointerEventData eventData)

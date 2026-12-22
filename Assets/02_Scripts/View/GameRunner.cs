@@ -115,7 +115,13 @@ public sealed class GameRunner : MonoBehaviour
     public bool TryBuy(int packIndex)
     {
         // 구매는 저장 시점이 아니라서 다음 저장 때 함께 저장
-        return Screen == GameScreen.Playing && Finish(Game.TryBuy(packIndex), null);
+        if (Screen != GameScreen.Playing || !Finish(Game.TryBuy(packIndex), null))
+        {
+            return false;
+        }
+
+        SoundPlayer.Play(Sound.PackBuy);
+        return true;
     }
 
     public bool TryStartNextPack()
@@ -126,8 +132,20 @@ public sealed class GameRunner : MonoBehaviour
 
     public bool TryProcessNextCard()
     {
-        // 카드 한 장 분류
-        return Screen == GameScreen.Playing && Finish(Game.TryProcessNextCard(), null);
+        if (Screen != GameScreen.Playing)
+        {
+            return false;
+        }
+
+        // 카드 한 장 분류, 이 카드로 팩을 완성했으면 완성 소리
+        var completedCount = CountCompleted();
+        var isDone = Finish(Game.TryProcessNextCard(), null);
+        if (Screen == GameScreen.Playing && CountCompleted() > completedCount)
+        {
+            SoundPlayer.Play(Sound.PackComplete);
+        }
+
+        return isDone;
     }
 
     public bool TryResolveHit(bool keep)
@@ -146,8 +164,22 @@ public sealed class GameRunner : MonoBehaviour
         // 정산으로 팩이 해금되면 바로 저장, 아니면 최소 간격 적용
         var unlockedCount = CountUnlocked();
         var amount = Game.Settle();
-        Finish(amount > 0m, CountUnlocked() > unlockedCount ? SaveTrigger.PackUnlocked : SaveTrigger.Settled);
+        var hasUnlocked = CountUnlocked() > unlockedCount;
+        Finish(amount > 0m, hasUnlocked ? SaveTrigger.PackUnlocked : SaveTrigger.Settled);
+
+        // 해금 소리는 판매 연출의 동전이 모두 도착한 뒤, 엔딩이면 생략
+        if (hasUnlocked && Screen == GameScreen.Playing)
+        {
+            SoundPlayer.PlayAfter(SaleEffect.FlyEnd, Sound.PackUnlock);
+        }
+
         return amount;
+    }
+
+    private int CountCompleted()
+    {
+        // 수록 카드를 모두 등록한 팩 수
+        return Game.Packs.Count(pack => Game.Dex.IsPackComplete(pack.Cards));
     }
 
     private int CountUnlocked()
@@ -170,6 +202,7 @@ public sealed class GameRunner : MonoBehaviour
             Save(SaveTrigger.GameCleared);
             LastBestCard = Game.ToSave().BestCard;
             Show(GameScreen.Ending, null);
+            SoundPlayer.Play(Sound.GameClear);
             return true;
         }
 
@@ -194,7 +227,13 @@ public sealed class GameRunner : MonoBehaviour
     private async UniTaskVoid UploadAsync()
     {
         // 게임을 멈추지 않고 저장한 뒤 "저장 실패" 표시 갱신
+        var wasFailed = IsSaveFailed;
         await _store.SaveAsync(Game.ToSave());
+        if (!wasFailed && IsSaveFailed)
+        {
+            SoundPlayer.Play(Sound.Error);
+        }
+
         Changed?.Invoke();
     }
 
@@ -241,6 +280,7 @@ public sealed class GameRunner : MonoBehaviour
     {
         // 다시 시도할 단계 기억
         _retry = step;
+        SoundPlayer.Play(Sound.Error);
         Show(GameScreen.Retry, AuthRules.Unreachable);
     }
 
@@ -271,6 +311,7 @@ public sealed class GameRunner : MonoBehaviour
         var result = await _auth.EnterAsync(email, password, destroyCancellationToken);
         if (!result.IsSuccess)
         {
+            SoundPlayer.Play(Sound.Error);
             Show(GameScreen.Login, result.Message);
             return;
         }
@@ -322,6 +363,7 @@ public sealed class GameRunner : MonoBehaviour
             return;
         }
 
+        SoundPlayer.Play(Sound.Error);
         Show(GameScreen.BrokenSave, BrokenSaveMessage);
     }
 
@@ -426,6 +468,7 @@ public sealed class GameRunner : MonoBehaviour
             // 저장하지 못했으면 진행을 잃지 않게 남기, 세션이 끝난 계정은 다시 로그인해야 하므로 내보내기
             if (_store.HasFailed && _auth.Session != null)
             {
+                SoundPlayer.Play(Sound.Error);
                 Show(screen, "저장하지 못해 로그아웃하지 않았습니다");
                 return;
             }

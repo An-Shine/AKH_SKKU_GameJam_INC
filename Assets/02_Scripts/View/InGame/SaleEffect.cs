@@ -12,6 +12,7 @@ public sealed class SaleEffect
     public const float CountStart = 0.2f;
     public const float Done = 0.75f;
     public const float PanelOut = FlyStart + FlyCount * FlyGap + 0.35f;
+    public const float FlyEnd = FlyStart + FlySeconds + FlyCount * FlyGap;
     public const float Duration = Done + 3f;
 
     private const int Width = 480;

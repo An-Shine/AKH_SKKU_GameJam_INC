@@ -90,3 +90,7 @@ Tools/Lint/obj/
 
 # UI 콘셉트 이미지 같은 생성 결과물
 /output/
+
+# 구매 효과음: 라이선스상 원본 파일 공유 금지
+/Assets/SynthSFX/
+/Assets/SynthSFX.meta

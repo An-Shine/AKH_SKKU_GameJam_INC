@@ -183,6 +183,7 @@ public sealed class DexView : MonoBehaviour
     private void Preview(CardCandidate card, GradeRow grade)
     {
         // 큰 그림과 이름, 가격
+        SoundPlayer.Play(Sound.Click);
         _previewButton.gameObject.SetActive(true);
         _previewFace.Show(card, grade, true, true);
         _previewLabel.text = CardText.NameAndPrice(card.Id, _game.CardValue(card.Id));

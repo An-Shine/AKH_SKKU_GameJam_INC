@@ -8,6 +8,9 @@ public sealed class SaleResultView : MonoBehaviour
     // 화면이 잠시 멈춰도 연출을 건너뛰지 않게 한 프레임 시간 제한
     private const float MaxFrameSeconds = 0.1f;
 
+    // 한 판매에서 동전이 도착하는 소리를 내는 횟수
+    private const int CoinSoundCount = 5;
+
     [SerializeField] private GameObject _panel;
     [SerializeField] private TMP_Text _titleLabel;
     [SerializeField] private TMP_Text _countLabel;
@@ -46,6 +49,7 @@ public sealed class SaleResultView : MonoBehaviour
             return;
         }
 
+        var previous = _time;
         _time += Mathf.Min(Time.unscaledDeltaTime, MaxFrameSeconds);
         if (_time >= SaleEffect.Duration)
         {
@@ -53,6 +57,7 @@ public sealed class SaleResultView : MonoBehaviour
             return;
         }
 
+        PlaySounds(previous);
         _effect.AdvanceTo(_time);
         RefreshPanel();
 
@@ -112,6 +117,31 @@ public sealed class SaleResultView : MonoBehaviour
         {
             _hud.ShowIncome(0m, 0f);
         }
+    }
+
+    private void PlaySounds(float previous)
+    {
+        // 이번 프레임에 지나친 금액 오름과 확정 시점
+        if (previous < SaleEffect.CountStart && _time >= SaleEffect.CountStart)
+        {
+            SoundPlayer.Play(Sound.SaleCount);
+        }
+
+        if (previous < SaleEffect.Done && _time >= SaleEffect.Done)
+        {
+            SoundPlayer.Play(Sound.SaleDone);
+        }
+
+        // 동전마다 내면 시끄러워 몇 개씩 묶어 한 번만
+        if (CoinStep(_time) > CoinStep(previous))
+        {
+            SoundPlayer.Play(Sound.Coin);
+        }
+    }
+
+    private static int CoinStep(float time)
+    {
+        return Mathf.FloorToInt(SaleEffect.ArrivedRatio(time) * CoinSoundCount);
     }
 
     private void SetVisible(bool isVisible)

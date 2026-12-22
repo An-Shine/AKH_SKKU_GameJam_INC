@@ -170,6 +170,7 @@ public sealed class SaleBasketView : MonoBehaviour
         // 확인 탭에서만 확대, 이름과 가격도 표시
         if (_isInsight)
         {
+            SoundPlayer.Play(Sound.Click);
             _previewButton.gameObject.SetActive(true);
             _previewFace.Show(card.Card, GradeOf(card), true, true);
             _previewLabel.text = CardText.NameAndPrice(card.Card.Id, _game.CardValue(card.Card.Id));

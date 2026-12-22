@@ -11,6 +11,10 @@ public sealed class TableView : MonoBehaviour
     private const float ReadSeconds = 0.6f;
     private const float MoveSeconds = 0.25f;
 
+    // 일반 카드에서 공개 소리를 내기 시작하는 등급과 더 좋은 소리로 바꾸는 등급
+    private const int CommonRevealGrade = 4;
+    private const int RareRevealGrade = 5;
+
     [SerializeField] private GameRunner _runner;
     [SerializeField] private Button _packButton;
     [SerializeField] private TMP_Text _packLabel;
@@ -67,6 +71,7 @@ public sealed class TableView : MonoBehaviour
         }
 
         card.TurnUp();
+        PlayReveal(card.Card);
         if (card.Card.IsHit)
         {
             // 히트는 바로 도감에 등록하고 보관과 판매 선택 대기
@@ -84,10 +89,10 @@ public sealed class TableView : MonoBehaviour
         card.SetInputEnabled(false);
         DOTween.Sequence()
             .AppendInterval(ReadSeconds)
-            .AppendCallback(() => card.transform.SetParent(_dragLayer, true))
+            .AppendCallback(() => StartMove(card, isNew))
             .Append(card.transform.DOMove(zone.TransformPoint(zone.rect.center), MoveSeconds).SetEase(Ease.InQuad))
             .Join(card.transform.DOScale(0.4f, MoveSeconds))
-            .OnComplete(FinishMove)
+            .OnComplete(() => FinishMove(isNew))
             .SetLink(card.gameObject);
     }
 
@@ -109,13 +114,45 @@ public sealed class TableView : MonoBehaviour
         }
 
         RemoveTop();
+        SoundPlayer.Play(keep ? Sound.HitKeep : Sound.Coin);
         _runner.TryResolveHit(keep);
         Refresh();
         return true;
     }
 
-    private void FinishMove()
+    private void PlayReveal(OpenedCard card)
     {
+        // 뒤집는 소리에 등급별 공개 소리 겹치기, 낮은 등급은 뒤집는 소리만
+        SoundPlayer.Play(Sound.CardFlip);
+        if (card.IsHit)
+        {
+            var topGrade = _runner.Spec.Grades.Max(row => row.Grade);
+            SoundPlayer.Play(card.Grade == topGrade ? Sound.RevealTop : Sound.RevealHit);
+        }
+        else if (card.Grade >= CommonRevealGrade)
+        {
+            SoundPlayer.Play(card.Grade >= RareRevealGrade ? Sound.RevealRare : Sound.RevealCommon);
+        }
+    }
+
+    private void StartMove(CardView card, bool isNew)
+    {
+        // 다른 화면 요소 위로 올리고, 바구니로 갈 때는 날아가는 소리
+        card.transform.SetParent(_dragLayer, true);
+        if (!isNew)
+        {
+            SoundPlayer.Play(Sound.BasketDrop);
+        }
+    }
+
+    private void FinishMove(bool isNew)
+    {
+        // 신규 카드는 도감 칸에 꽂히는 소리
+        if (isNew)
+        {
+            SoundPlayer.Play(Sound.DexRegister);
+        }
+
         // 도착한 카드를 치운 뒤 분류를 확정하고 다음 카드 준비
         _movingCard = null;
         RemoveTop();
@@ -141,6 +178,7 @@ public sealed class TableView : MonoBehaviour
         if (!_isPackEnlarged)
         {
             _isPackEnlarged = true;
+            SoundPlayer.Play(Sound.PackChoose);
             Refresh();
             return;
         }
@@ -149,6 +187,7 @@ public sealed class TableView : MonoBehaviour
         if (_packOpening && _packOpening.Play(OpenAnimatedPack, FinishOpening))
         {
             _flowHint.text = "팩 개봉 중";
+            SoundPlayer.Play(Sound.PackTear);
         }
     }
 
@@ -164,6 +203,7 @@ public sealed class TableView : MonoBehaviour
         {
             DealCards();
             _isDealing = true;
+            SoundPlayer.Play(Sound.PackOpen);
         }
     }
 
@@ -179,6 +219,7 @@ public sealed class TableView : MonoBehaviour
             return;
         }
 
+        SoundPlayer.Play(Sound.CardDeal);
         var sequence = DOTween.Sequence().SetUpdate(true);
         for (int i = 0; i < _cards.Count; i++)
         {
