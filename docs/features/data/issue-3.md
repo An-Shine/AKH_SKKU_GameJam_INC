@@ -4,6 +4,8 @@
 - 상태: REFACTOR 완료
 - 테스트 파일: Assets/02_Scripts/Tests/Editor/Data/CardParserTests.cs, CardUrlTests.cs
 
+> 2026-12-23: 등급 검색(`CardUrl.Search`, `TryParseCandidates`, `LoadCandidatesAsync`)을 없애고 빌드에 넣은 `CardList`로 바꿨다. 아래는 처음 만들 때의 기록이다.
+
 ## 만든 것
 
 | 파일 | 하는 일 |

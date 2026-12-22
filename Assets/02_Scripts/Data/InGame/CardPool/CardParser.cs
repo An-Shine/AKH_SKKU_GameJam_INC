@@ -1,27 +1,9 @@
-using System.Collections.Generic;
 using System.Linq;
 using Newtonsoft.Json.Linq;
 
-// TCGdex 검색과 상세 응답을 카드 후보와 시세로 해석
+// TCGdex 상세 응답을 시세로 해석
 public static class CardParser
 {
-    // 해석하지 못하면 false
-    public static bool TryParseCandidates(string json, out IReadOnlyList<CardCandidate> candidates)
-    {
-        // 배열이 아니거나 ID가 없는 카드가 섞인 응답은 실패
-        candidates = null;
-        if (!(WebJson.Read(json) is JArray cards) || !cards.All(card => !string.IsNullOrEmpty(WebJson.ReadText(card, "id"))))
-        {
-            return false;
-        }
-
-        // 겹친 카드는 한 장만 남기고 이미지 유무 기록
-        candidates = cards.GroupBy(card => WebJson.ReadText(card, "id"))
-            .Select(same => new CardCandidate(same.Key, !string.IsNullOrEmpty(WebJson.ReadText(same.First(), "image"))))
-            .ToArray();
-        return true;
-    }
-
     // 달러 시세가 없으면 null
     public static decimal? ParseMarketPrice(string json)
     {

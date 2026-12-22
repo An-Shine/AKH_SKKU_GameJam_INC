@@ -1,47 +1,8 @@
-using System.Linq;
 using NUnit.Framework;
 
-// TCGdex 검색과 상세 응답 해석 테스트
+// TCGdex 상세 응답 해석 테스트
 public class CardParserTests
 {
-    [Test]
-    public void 검색_응답의_카드_ID와_이미지_유무를_읽는다()
-    {
-        // 준비: 이미지가 있는 카드와 없는 카드
-        const string json = @"[{""id"":""sv06.5-080"",""localId"":""080"",""name"":""A"",""image"":""https://assets.tcgdex.net/en/sv/sv06.5/080""},{""id"":""sv01-002"",""localId"":""002"",""name"":""B""}]";
-
-        // 실행: 해석
-        CardParser.TryParseCandidates(json, out var candidates);
-
-        // 확인: ID는 그대로, 이미지 유무는 true와 false
-        Assert.That(candidates.Select(card => (card.Id, card.HasImage)), Is.EqualTo(new[] { ("sv06.5-080", true), ("sv01-002", false) }));
-    }
-
-    [Test]
-    public void 검색_응답에_같은_카드가_두_번_있으면_한_장만_남긴다()
-    {
-        // 준비와 실행: 같은 ID 두 줄 해석
-        CardParser.TryParseCandidates(@"[{""id"":""sv01-001"",""image"":""a""},{""id"":""sv01-001"",""image"":""a""}]", out var candidates);
-
-        // 확인: 한 장
-        Assert.That(candidates.Count, Is.EqualTo(1));
-    }
-
-    [TestCase(null)]
-    [TestCase("")]
-    [TestCase("<html>502</html>")]
-    [TestCase("null")]
-    [TestCase("{}")]
-    [TestCase("[null]")]
-    [TestCase(@"[{""name"":""A""}]")]
-    [TestCase(@"[{""id"":""""}]")]
-    [TestCase(@"[{""id"":")]
-    public void 검색_응답이_잘못되면_예외_없이_실패다(string json)
-    {
-        // 실행과 확인: false
-        Assert.That(CardParser.TryParseCandidates(json, out _), Is.False);
-    }
-
     [Test]
     public void 변형이_여러_개면_가장_높은_시세다()
     {

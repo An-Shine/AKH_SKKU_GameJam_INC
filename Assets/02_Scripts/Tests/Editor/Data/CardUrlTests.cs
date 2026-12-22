@@ -4,14 +4,6 @@ using NUnit.Framework;
 public class CardUrlTests
 {
     [Test]
-    public void 검색_주소는_공백을_인코딩하고_정확히_같은_등급의_SV와_ME_카드만_찾는다()
-    {
-        // 실행과 확인: eq가 없으면 Rare 검색에 다른 등급이 섞임
-        Assert.That(CardUrl.Search("Special illustration rare"),
-            Is.EqualTo("https://api.tcgdex.net/v2/en/cards?rarity=eq:Special%20illustration%20rare&id=like:sv*%7Cme*"));
-    }
-
-    [Test]
     public void 상세_주소는_카드_ID로_끝난다()
     {
         // 실행과 확인: 상세 주소

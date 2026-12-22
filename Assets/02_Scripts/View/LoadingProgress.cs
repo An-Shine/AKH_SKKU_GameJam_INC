@@ -25,9 +25,6 @@ public enum LoadingStep
     // 새 게임 준비가 아님
     None,
 
-    // 등급별 카드 목록
-    Cards,
-
     // 뽑힌 카드의 시세
     Prices,
 

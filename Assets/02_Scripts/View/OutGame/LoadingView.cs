@@ -75,7 +75,6 @@ public sealed class LoadingView : MonoBehaviour
         // 새 게임 준비는 단계마다 하는 일 표시
         switch (step)
         {
-            case LoadingStep.Cards: return "카드 목록 받는 중";
             case LoadingStep.Prices: return "가격표 붙이는 중";
             case LoadingStep.Images: return "카드 그림 받는 중";
             default: return _runner.Message ?? "불러오는 중";
@@ -85,7 +84,7 @@ public sealed class LoadingView : MonoBehaviour
     private void RefreshPacks(bool isFailed, LoadingProgress progress)
     {
         // 시세를 받은 만큼 왼쪽 팩부터 밝히기
-        var litCount = isFailed || progress.Step == LoadingStep.Cards ? 0
+        var litCount = isFailed ? 0
             : progress.Step == LoadingStep.Prices ? Mathf.FloorToInt(progress.Ratio * _packs.Length)
             : _packs.Length;
         for (int i = 0; i < _packs.Length; i++)

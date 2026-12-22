@@ -355,7 +355,7 @@ public sealed class GameRunner : MonoBehaviour
         var result = await _auth.RefreshAsync(destroyCancellationToken);
         if (!result.IsSuccess)
         {
-            // 로그인하는 동안 새 판에 쓸 카드 목록과 시세 받기
+            // 로그인하는 동안 새 판에 쓸 시세 받기
             _preparedGame = PrepareGameAsync().Preserve();
             Show(GameScreen.Login, result.Message, true);
             return;
@@ -438,7 +438,7 @@ public sealed class GameRunner : MonoBehaviour
         _isStartingNewGame = true;
         if (!prepared.HasValue)
         {
-            _newGameProgress = new LoadingProgress(LoadingStep.Cards, 0, 0);
+            _newGameProgress = new LoadingProgress(LoadingStep.Prices, 0, 0);
         }
 
         Show(GameScreen.Loading, null);
@@ -465,17 +465,14 @@ public sealed class GameRunner : MonoBehaviour
     // 카드풀과 팩별 수록 카드를 정하고 시세 받기, 실패하면 null
     private async UniTask<NewGameData> PrepareGameAsync()
     {
-        // 등급별 후보로 수록 카드 뽑기
-        var source = new CardSource(Spec.Settings);
-        var candidates = await source.LoadCandidatesAsync(Spec.Grades,
-            (count, total) => ReportProgress(LoadingStep.Cards, count, total), destroyCancellationToken);
-        if (candidates == null || !NewGameDraft.TryCreate(Spec, candidates, _random, out var draft))
+        // 빌드에 넣어 둔 등급별 후보로 수록 카드 뽑기
+        if (!NewGameDraft.TryCreate(Spec, CardList.CandidatesByGrade, _random, out var draft))
         {
             return null;
         }
 
         // 뽑힌 카드의 시세만 받기
-        return new NewGameData(draft, await source.LoadMarketPricesAsync(draft.CardIdsToPrice,
+        return new NewGameData(draft, await new CardSource(Spec.Settings).LoadMarketPricesAsync(draft.CardIdsToPrice,
             (count, total) => ReportProgress(LoadingStep.Prices, count, total), destroyCancellationToken));
     }
 
