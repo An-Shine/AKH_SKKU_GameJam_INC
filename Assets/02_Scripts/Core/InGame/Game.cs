@@ -5,6 +5,8 @@ using System.Linq;
 // 팩 구매와 순차 개봉 및 카드 분류를 경제 규칙으로 연결
 public sealed class Game
 {
+    private const int MaxGrade = 8;
+
     private readonly GamePack[] _packs;
     private readonly PackCardList[] _packCards;
     private readonly Dictionary<string, decimal> _cardValues;
@@ -14,6 +16,8 @@ public sealed class Game
     private readonly decimal _completionBonusPerPack;
     private readonly decimal _keptHitWeight;
     private readonly int _tutorialHitPackIndex;
+    private readonly decimal _salesEndingAmount;
+    private readonly int _autoProcessPackIndex;
     private readonly BestCardTracker _bestCardTracker = new BestCardTracker();
 
     public Game(IReadOnlyList<GamePack> packs, IReadOnlyDictionary<string, decimal> cardValues,
@@ -29,6 +33,8 @@ public sealed class Game
             throw new ArgumentOutOfRangeException(nameof(autoProcessPackIndex));
         }
         Progress = new GameProgress(_packs[autoProcessPackIndex].Price, salesEndingAmount);
+        _salesEndingAmount = salesEndingAmount;
+        _autoProcessPackIndex = autoProcessPackIndex;
     }
 
     public GameProgress Progress { get; }
@@ -85,7 +91,7 @@ public sealed class Game
         }
         foreach (var pack in _packs)
         {
-            for (int grade = 1; grade <= 8; grade++)
+            for (int grade = 1; grade <= MaxGrade; grade++)
             {
                 foreach (var card in pack.Cards.CardsOf(grade))
                 {
@@ -103,6 +109,69 @@ public sealed class Game
         _completionBonusPerPack = completionBonusPerPack;
         _keptHitWeight = keptHitWeight;
         _tutorialHitPackIndex = tutorialHitPackIndex;
+    }
+
+    public IReadOnlyList<GamePack> Packs => Array.AsReadOnly(_packs);
+
+    public GameSave ToSave()
+    {
+        // 진행 설정 없는 판의 저장 거부
+        if (Progress == null)
+        {
+            throw new InvalidOperationException("진행 설정 없는 판은 저장할 수 없음");
+        }
+
+        // 판 설정과 카드 가격 및 팩 구성을 복사해 저장 데이터로 변환
+        return new GameSave
+        {
+            Packs = _packs.Select(ToPackSave).ToList(),
+            CardValues = new Dictionary<string, decimal>(_cardValues),
+            RegistrationBonusRate = _registrationBonusRate,
+            CompletionBonusPerPack = _completionBonusPerPack,
+            KeptHitWeight = _keptHitWeight,
+            SalesEndingAmount = _salesEndingAmount,
+            TutorialHitPackIndex = _tutorialHitPackIndex,
+            AutoProcessPackIndex = _autoProcessPackIndex
+        };
+    }
+
+    private static PackSave ToPackSave(GamePack pack)
+    {
+        // 슬롯과 가격 및 수록한 등급의 카드 복사
+        return new PackSave
+        {
+            Price = pack.Price.Price,
+            UnlockCost = pack.Price.UnlockCost,
+            FixedGrades = pack.Slots.FixedGrades.ToList(),
+            NormalGrade = pack.Slots.NormalGrade,
+            HitGrade = pack.Slots.HitGrade,
+            BaseHitChance = pack.Slots.BaseHitChance,
+            CardsByGrade = Enumerable.Range(1, MaxGrade)
+                .Select(grade => (Grade: grade, Cards: pack.Cards.CardsOf(grade)))
+                .Where(entry => entry.Cards.Count > 0)
+                .ToDictionary(
+                    entry => entry.Grade,
+                    entry => entry.Cards.Select(card => new CardSave { Id = card.Id, HasImage = card.HasImage }).ToList())
+        };
+    }
+
+    public static bool TryRestore(GameSave save, IRandomSource random, out Game game)
+    {
+        // 저장된 구성으로 뽑기 없이 판 조립 (보유금은 저장 데이터에 없어 0)
+        game = new Game(save.Packs.Select(ToGamePack).ToArray(), save.CardValues, 0m,
+            save.RegistrationBonusRate, save.CompletionBonusPerPack, save.KeptHitWeight, save.TutorialHitPackIndex,
+            random, save.SalesEndingAmount, save.AutoProcessPackIndex);
+        return true;
+    }
+
+    private static GamePack ToGamePack(PackSave pack)
+    {
+        // 저장된 카드로 수록 목록을 만들고 슬롯과 가격 연결
+        var cards = PackCardList.Restore(pack.CardsByGrade.ToDictionary(
+            pair => pair.Key,
+            pair => (IReadOnlyList<CardCandidate>)pair.Value.Select(card => new CardCandidate(card.Id, card.HasImage)).ToArray()));
+        var slots = new PackSlots(pack.FixedGrades, pack.NormalGrade, pack.HitGrade, pack.BaseHitChance);
+        return new GamePack(slots, cards, new PackPrice(pack.Price, pack.UnlockCost));
     }
 
     public Dex Dex { get; } = new Dex();

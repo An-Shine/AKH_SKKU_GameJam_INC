@@ -54,6 +54,31 @@ public sealed class PackCardList
         return new PackCardList(cardsByGrade);
     }
 
+    // 이미 정해진 수록 목록으로 만들기 (뽑기·이미지 유무 거르기 없음)
+    public static PackCardList Restore(IReadOnlyDictionary<int, IReadOnlyList<CardCandidate>> cardsByGrade)
+    {
+        // 등급별 카드 없음 거부
+        if (cardsByGrade == null)
+        {
+            throw new ArgumentNullException(nameof(cardsByGrade));
+        }
+
+        // 넣은 목록이 바뀌어도 영향받지 않게 등급별 복사
+        var copied = new Dictionary<int, IReadOnlyList<CardCandidate>>();
+        foreach (var pair in cardsByGrade)
+        {
+            // 등급의 카드 목록 null 거부
+            if (pair.Value == null)
+            {
+                throw new ArgumentException($"{pair.Key}등급 카드 목록이 null", nameof(cardsByGrade));
+            }
+
+            copied[pair.Key] = pair.Value.ToArray();
+        }
+
+        return new PackCardList(copied);
+    }
+
     public IReadOnlyList<CardCandidate> CardsOf(int grade)
     {
         // 수록하지 않는 등급은 빈 목록
