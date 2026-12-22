@@ -19,10 +19,13 @@ public sealed class PrototypeCardView : MonoBehaviour, IPointerClickHandler,
     private bool _isDragging;
     private bool _isPlaced;
 
-    public void Initialize(PrototypeTableView owner)
+    public decimal Price { get; private set; }
+
+    public void Initialize(PrototypeTableView owner, decimal price = 1m)
     {
         // 복제 카드의 입력 대상과 뒷면 준비
         _owner = owner;
+        Price = price;
         _image = GetComponent<Image>();
         _rectTransform = GetComponent<RectTransform>();
         _image.color = new Color(0.24f, 0.32f, 0.48f);

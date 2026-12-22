@@ -4,6 +4,7 @@ using UnityEngine;
 public sealed class PrototypeDropZoneView : MonoBehaviour
 {
     [SerializeField] private RectTransform _cardsRoot;
+    [SerializeField] private PrototypeSaleBasketView _saleBasket;
 
     private RectTransform _dropRect;
     private int _placedCount;
@@ -23,6 +24,12 @@ public sealed class PrototypeDropZoneView : MonoBehaviour
 
     public void AcceptCard(PrototypeCardView card)
     {
+        // 판매 구역의 목록과 합계 처리 연결
+        if (_saleBasket)
+        {
+            _saleBasket.AddCard(card);
+            return;
+        }
         // 반복되는 겹침 위치에 원본 카드 보존
         // shortcut: 오래된 카드는 가려짐, 카드 목록 조회가 필요할 때 스크롤로 교체
         int offset = _placedCount % 8;

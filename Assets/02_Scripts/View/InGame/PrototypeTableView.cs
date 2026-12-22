@@ -16,8 +16,8 @@ public sealed class PrototypeTableView : MonoBehaviour
     [SerializeField] private PrototypeCardView _cardTemplate;
     [SerializeField] private RectTransform _cardStack;
     [SerializeField] private RectTransform _dragLayer;
-    [SerializeField] private PrototypeDropZoneView _dexZone;
     [SerializeField] private PrototypeDropZoneView _sellBasketZone;
+    [SerializeField] private PrototypeSaleBasketView _saleBasket;
 
     private readonly List<PrototypeCardView> _cards = new List<PrototypeCardView>();
     private UnityAction[] _buyActions;
@@ -37,10 +37,10 @@ public sealed class PrototypeTableView : MonoBehaviour
     private void Awake()
     {
         // 필수 씬 참조 검사와 부분 실행 방지
-        if (_buyButtons == null || _buyButtons.Length != 3 ||
+        if (_buyButtons == null || _buyButtons.Length == 0 ||
             System.Array.Exists(_buyButtons, button => button == null) ||
             !_packButton || !_packLabel || !_flowHint || !_cardTemplate ||
-            !_cardStack || !_dragLayer || !_dexZone || !_sellBasketZone)
+            !_cardStack || !_dragLayer || !_sellBasketZone)
         {
             Debug.LogError("Prototype UI references are missing", this);
             enabled = false;
@@ -72,7 +72,7 @@ public sealed class PrototypeTableView : MonoBehaviour
         _packButton.GetComponent<RectTransform>().sizeDelta = new Vector2(180f, 260f);
         _packButton.image.color = index == 0 ? new Color(0.3f, 0.55f, 0.8f) :
             index == 1 ? new Color(0.65f, 0.4f, 0.75f) : new Color(0.7f, 0.55f, 0.25f);
-        _packLabel.text = "PACK " + (char)('A' + index);
+        _packLabel.text = "PACK " + (index + 1);
         _packButton.gameObject.SetActive(true);
     }
 
@@ -95,7 +95,8 @@ public sealed class PrototypeTableView : MonoBehaviour
         for (int i = 0; i < CardsPerPack; i++)
         {
             PrototypeCardView card = Instantiate(_cardTemplate, _cardStack);
-            card.Initialize(this);
+            // 임시 UI 시험 가격으로 카드별 합계 확인
+            card.Initialize(this, (i + 1) * 0.1m);
             card.GetComponent<RectTransform>().anchoredPosition = new Vector2(i * 10f, i * 10f);
             card.gameObject.SetActive(true);
             _cards.Add(card);
@@ -111,13 +112,13 @@ public sealed class PrototypeTableView : MonoBehaviour
             return;
         }
         card.ShowFront();
-        SetState(TableState.FaceUp, "Drag the card to DEX or SELL BASKET");
+        SetState(TableState.FaceUp, "Drag the card to the selling panel");
     }
 
     public RectTransform BeginCardDrag(PrototypeCardView card)
     {
         // 앞면인 현재 카드만 드래그 허용
-        if (_state != TableState.FaceUp || card != _activeCard)
+        if (_state != TableState.FaceUp || card != _activeCard || (_saleBasket && _saleBasket.IsPreviewOpen))
         {
             return null;
         }
@@ -132,8 +133,7 @@ public sealed class PrototypeTableView : MonoBehaviour
         {
             return;
         }
-        PrototypeDropZoneView zone = _dexZone.Contains(screenPosition) ? _dexZone :
-            _sellBasketZone.Contains(screenPosition) ? _sellBasketZone : null;
+        PrototypeDropZoneView zone = _sellBasketZone.Contains(screenPosition) ? _sellBasketZone : null;
         if (!zone)
         {
             CancelCardDrag(card);
@@ -154,7 +154,7 @@ public sealed class PrototypeTableView : MonoBehaviour
             return;
         }
         card.RestorePosition();
-        SetState(TableState.FaceUp, "Drag the card to DEX or SELL BASKET");
+        SetState(TableState.FaceUp, "Drag the card to the selling panel");
     }
 
     private void PrepareNextCard()
