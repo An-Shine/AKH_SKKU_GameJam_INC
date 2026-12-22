@@ -7,12 +7,15 @@ using Cysharp.Threading.Tasks;
 // TCGdex에서 등급별 카드 후보와 카드 시세 받기
 public sealed class CardSource
 {
+    // 1등급 검색은 12초 넘게 걸릴 때가 있고, 하나라도 실패하면 새 게임을 못 해서 길게 대기
+    private const decimal SearchTimeoutSeconds = 20m;
+
     private readonly int _concurrency;
     private readonly decimal _timeoutSeconds;
 
     public CardSource(SettingsSpec settings)
     {
-        // 동시 요청 수와 요청 하나의 제한 시간
+        // 동시 요청 수와 시세 요청 하나의 제한 시간
         _concurrency = settings.ApiConcurrency;
         _timeoutSeconds = settings.ApiTimeoutSeconds;
     }
@@ -22,7 +25,7 @@ public sealed class CardSource
         IReadOnlyList<GradeRow> grades, CancellationToken cancellationToken)
     {
         // 등급마다 rarity로 검색
-        var bodies = await GetAllAsync(grades.Select(row => CardUrl.Search(row.Rarity)).ToArray(), cancellationToken);
+        var bodies = await GetAllAsync(grades.Select(row => CardUrl.Search(row.Rarity)).ToArray(), SearchTimeoutSeconds, cancellationToken);
 
         // 못 받았거나 해석하지 못한 등급이 있으면 전체 실패
         var candidatesByGrade = new Dictionary<int, IReadOnlyList<CardCandidate>>();
@@ -44,7 +47,7 @@ public sealed class CardSource
         IReadOnlyList<string> cardIds, CancellationToken cancellationToken)
     {
         // 카드마다 상세를 받아 시세가 있는 카드만 모으기
-        var bodies = await GetAllAsync(cardIds.Select(CardUrl.Detail).ToArray(), cancellationToken);
+        var bodies = await GetAllAsync(cardIds.Select(CardUrl.Detail).ToArray(), _timeoutSeconds, cancellationToken);
         var priceById = new Dictionary<string, decimal>();
         for (var i = 0; i < cardIds.Count; i++)
         {
@@ -58,7 +61,7 @@ public sealed class CardSource
     }
 
     // 주소 순서대로 본문, 실패한 요청은 null
-    private async UniTask<string[]> GetAllAsync(IReadOnlyList<string> urls, CancellationToken cancellationToken)
+    private async UniTask<string[]> GetAllAsync(IReadOnlyList<string> urls, decimal timeoutSeconds, CancellationToken cancellationToken)
     {
         // 동시 요청 수만큼 작업자를 두고 남은 주소를 차례로 처리 (SemaphoreSlim은 스레드 풀을 써서 WebGL에서 멈출 수 있음)
         var bodies = new string[urls.Count];
@@ -68,7 +71,7 @@ public sealed class CardSource
             while (next < urls.Count)
             {
                 var index = next++;
-                var response = await WebClient.SendAsync("GET", urls[index], null, null, _timeoutSeconds, cancellationToken);
+                var response = await WebClient.SendAsync("GET", urls[index], null, null, timeoutSeconds, cancellationToken);
                 bodies[index] = response.IsSuccess ? response.Body : null;
             }
         }

@@ -9,7 +9,8 @@ using UnityEngine.Networking;
 // 카드 이미지를 받아 한 번 받은 것은 다시 받지 않기
 public static class CardImages
 {
-    private const int TimeoutSeconds = 10;
+    // 이미지 서버는 동시 요청이 연결 하나의 속도(약 60KB/s)를 나눠 써서 오래 걸릴 수 있음
+    private const int TimeoutSeconds = 30;
 
     private static readonly Dictionary<string, Texture2D> Loaded = new Dictionary<string, Texture2D>();
 

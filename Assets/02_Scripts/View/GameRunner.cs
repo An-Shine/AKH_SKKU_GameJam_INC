@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
 
@@ -8,13 +10,22 @@ public sealed class GameRunner : MonoBehaviour
 {
     private const string BrokenSaveMessage = "저장된 게임을 불러올 수 없습니다";
     private const float NewAccountMessageSeconds = 1.5f;
+    private const float FirstPackImageWaitSeconds = 8f;
+
+    // 많이 동시에 받으면 한 장씩 끝나는 시간만 늦어짐
+    private const int ImageConcurrency = 4;
 
     private readonly IRandomSource _random = new SystemRandomSource();
     private AuthClient _auth;
     private SaveStore _store;
     private SaveTiming _saveTiming;
     private Func<UniTask> _retry;
-    private int _preloadedPackCount;
+
+    // 로그인 화면에서 미리 받는 새 판, 없으면 null
+    private UniTask<NewGameData>? _preparedGame;
+
+    // 이번 판의 이미지 미리 받기를 멈추는 신호
+    private CancellationTokenSource _imageLoading;
 
     // 화면에 보일 값이 바뀔 때마다 알림
     public event Action Changed;
@@ -167,8 +178,6 @@ public sealed class GameRunner : MonoBehaviour
             Save(trigger.Value);
         }
 
-        PreloadUnlockedPacks();
-
         Changed?.Invoke();
         return true;
     }
@@ -246,6 +255,8 @@ public sealed class GameRunner : MonoBehaviour
         var result = await _auth.RefreshAsync(destroyCancellationToken);
         if (!result.IsSuccess)
         {
+            // 로그인하는 동안 새 판에 쓸 카드 목록과 시세 받기
+            _preparedGame = PrepareGameAsync().Preserve();
             Show(GameScreen.Login, result.Message);
             return;
         }
@@ -306,7 +317,8 @@ public sealed class GameRunner : MonoBehaviour
         if (Game.TryRestore(load.Save, _random, out var game))
         {
             Game = game;
-            StartPlaying();
+            PreloadImagesAsync().Forget();
+            Show(GameScreen.Playing, null);
             return;
         }
 
@@ -315,50 +327,75 @@ public sealed class GameRunner : MonoBehaviour
 
     private async UniTask StartNewGameAsync()
     {
-        // 등급별 후보를 받아 카드풀과 팩별 수록 카드 정하기
+        // 미리 받은 것이 있으면 한 번만 쓰고, 없거나 실패했으면 새로 받기
         Show(GameScreen.Loading, "카드 시세 받는 중");
-        var source = new CardSource(Spec.Settings);
-        var candidates = await source.LoadCandidatesAsync(Spec.Grades, destroyCancellationToken);
-        if (candidates == null || !NewGameDraft.TryCreate(Spec, candidates, _random, out var draft))
+        var prepared = _preparedGame;
+        _preparedGame = null;
+        var data = prepared.HasValue ? await prepared.Value : null;
+        data ??= await PrepareGameAsync();
+        if (data == null)
         {
             ShowRetry(StartNewGameAsync);
             return;
         }
 
         // 시세로 가격을 정해 판을 완성하고 바로 저장
-        Game = draft.Complete(await source.LoadMarketPricesAsync(draft.CardIdsToPrice, destroyCancellationToken));
+        Game = data.Draft.Complete(data.PriceById);
         LastBestCard = null;
         Save(SaveTrigger.NewGameStarted);
-        StartPlaying();
-    }
 
-    private void StartPlaying()
-    {
-        // 지난 판의 이미지를 지우고 해금한 팩의 이미지부터 받기
-        CardImages.Clear();
-        _preloadedPackCount = 0;
-        PreloadUnlockedPacks();
+        // 첫 팩 이미지까지 기다리되, 느리면 먼저 시작하고 나머지는 플레이 중에 받기
+        Show(GameScreen.Loading, "카드 그림 받는 중");
+        var firstPack = new UniTaskCompletionSource();
+        PreloadImagesAsync(firstPack).Forget();
+        await UniTask.WhenAny(firstPack.Task,
+            UniTask.Delay(TimeSpan.FromSeconds(FirstPackImageWaitSeconds), DelayType.Realtime, cancellationToken: destroyCancellationToken));
         Show(GameScreen.Playing, null);
     }
 
-    private void PreloadUnlockedPacks()
+    // 카드풀과 팩별 수록 카드를 정하고 시세 받기, 실패하면 null
+    private async UniTask<NewGameData> PrepareGameAsync()
     {
-        // 새로 해금한 팩이 있을 때만, 주로 살 비싼 팩부터 수록 카드 이미지 받기
-        var unlockedCount = CountUnlocked();
-        if (unlockedCount <= _preloadedPackCount)
+        // 등급별 후보로 수록 카드 뽑기
+        var source = new CardSource(Spec.Settings);
+        var candidates = await source.LoadCandidatesAsync(Spec.Grades, destroyCancellationToken);
+        if (candidates == null || !NewGameDraft.TryCreate(Spec, candidates, _random, out var draft))
         {
-            return;
+            return null;
         }
 
-        var urls = Enumerable.Range(_preloadedPackCount, unlockedCount - _preloadedPackCount)
-            .Reverse()
-            .SelectMany(packIndex => Spec.Grades.SelectMany(row => Game.Packs[packIndex].Cards.CardsOf(row.Grade)))
-            .Where(card => card.HasImage)
-            .Select(card => CardUrl.HighImage(card.Id))
-            .Distinct()
-            .ToArray();
-        _preloadedPackCount = unlockedCount;
-        CardImages.PreloadAsync(urls, Spec.Settings.ApiConcurrency, destroyCancellationToken).Forget();
+        // 뽑힌 카드의 시세만 받기
+        return new NewGameData(draft, await source.LoadMarketPricesAsync(draft.CardIdsToPrice, destroyCancellationToken));
+    }
+
+    private async UniTaskVoid PreloadImagesAsync(UniTaskCompletionSource firstPack = null)
+    {
+        // 지난 판의 받기를 멈추고 이미지 지우기
+        StopImageLoading();
+        CardImages.Clear();
+        _imageLoading = CancellationTokenSource.CreateLinkedTokenSource(destroyCancellationToken);
+        var cancellationToken = _imageLoading.Token;
+
+        // 주로 살 비싼 해금 팩부터, 그다음 잠긴 팩을 해금 순서대로
+        var packs = Game.Packs;
+        var unlockedCount = CountUnlocked();
+        var order = Enumerable.Range(0, unlockedCount).Reverse().Concat(Enumerable.Range(unlockedCount, packs.Count - unlockedCount));
+        foreach (var packIndex in order)
+        {
+            var urls = Spec.Grades.SelectMany(row => packs[packIndex].Cards.CardsOf(row.Grade))
+                .Where(card => card.HasImage)
+                .Select(card => CardUrl.HighImage(card.Id));
+            await CardImages.PreloadAsync(urls, ImageConcurrency, cancellationToken);
+            firstPack?.TrySetResult();
+        }
+    }
+
+    private void StopImageLoading()
+    {
+        // 남은 이미지 요청 취소
+        _imageLoading?.Cancel();
+        _imageLoading?.Dispose();
+        _imageLoading = null;
     }
 
     private async UniTask SignOutAsync()
@@ -380,11 +417,27 @@ public sealed class GameRunner : MonoBehaviour
         }
 
         // 토큰과 판을 지우고 로그인 화면으로
+        StopImageLoading();
         _auth.SignOut();
         _store = null;
         Game = null;
         LastBestCard = null;
         Show(GameScreen.Login, null);
+    }
+
+    // 완성 전의 새 판과 카드 ID별 시세
+    private sealed class NewGameData
+    {
+        public NewGameData(NewGameDraft draft, IReadOnlyDictionary<string, decimal> priceById)
+        {
+            // 받은 값 저장
+            Draft = draft;
+            PriceById = priceById;
+        }
+
+        public NewGameDraft Draft { get; }
+
+        public IReadOnlyDictionary<string, decimal> PriceById { get; }
     }
 
     // Core에 넣는 난수
