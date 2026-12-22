@@ -11,9 +11,24 @@ public sealed class TableView : MonoBehaviour
     private const float ReadSeconds = 0.6f;
     private const float MoveSeconds = 0.25f;
 
+    // 개봉한 카드가 뒤쪽부터 솟아오르는 시점과 간격, 맨 윗장부터 가운데로 내려오는 시점과 간격
+    private const float RiseDelay = 0.26f;
+    private const float RiseInterval = 0.07f;
+    private const float RiseSeconds = 0.24f;
+    private const float LandDelay = 0.86f;
+    private const float LandInterval = 0.09f;
+    private const float LandSeconds = 0.22f;
+
     // 일반 카드에서 공개 소리를 내기 시작하는 등급과 더 좋은 소리로 바꾸는 등급
     private const int CommonRevealGrade = 4;
     private const int RareRevealGrade = 5;
+
+    // 솟아오른 카드가 겹치는 자리, x와 y는 위치이고 z는 기울기
+    private static readonly Vector3[] RisePoses =
+    {
+        new Vector3(20f, 250f, -20f), new Vector3(-50f, 225f, 12f), new Vector3(45f, 215f, -12f),
+        new Vector3(-20f, 190f, 7f), new Vector3(5f, 165f, -4f)
+    };
 
     [SerializeField] private GameRunner _runner;
     [SerializeField] private Button _packButton;
@@ -204,30 +219,44 @@ public sealed class TableView : MonoBehaviour
             DealCards();
             _isDealing = true;
             SoundPlayer.Play(Sound.PackOpen);
+            PlayDeal();
         }
     }
 
     private void FinishOpening()
     {
-        // 포장지가 사라진 뒤 카드더미를 짧게 펼쳤다가 정리
+        // 포장지만 치우고, 카드가 놓이지 않았으면 다음 팩 표시
         _packButton.gameObject.SetActive(false);
         _isPackEnlarged = false;
-        if (_cards.Count == 0)
-        {
-            _isDealing = false;
-            Refresh();
-            return;
-        }
+        Refresh();
+    }
 
-        SoundPlayer.Play(Sound.CardDeal);
+    private void PlayDeal()
+    {
+        // 포장지가 빠지는 동안 카드가 차례로 솟아올라 겹친 뒤 한 장씩 가운데로 정렬
         var sequence = DOTween.Sequence().SetUpdate(true);
         for (int i = 0; i < _cards.Count; i++)
         {
             var rect = _cards[i].GetComponent<RectTransform>();
-            Vector2 target = CardPosition(i);
-            rect.anchoredPosition = target + new Vector2((i - 2) * 18f, 42f + i * 10f);
-            sequence.Join(rect.DOAnchorPos(target, 0.22f).SetEase(Ease.OutCubic));
+            var pose = RisePoses[i % RisePoses.Length];
+            var target = CardPosition(i);
+            rect.anchoredPosition = Vector2.zero;
+            rect.localScale = Vector3.zero;
+            rect.localRotation = Quaternion.Euler(0f, 0f, -pose.z);
+
+            // 뒤쪽 카드부터 작게 나타나 커지며 위로 솟기
+            var rise = RiseDelay + i * RiseInterval;
+            sequence.Insert(rise, rect.DOAnchorPos(new Vector2(pose.x, pose.y), RiseSeconds).SetEase(Ease.OutCubic));
+            sequence.Insert(rise, rect.DOScale(1f, RiseSeconds).SetEase(Ease.OutCubic));
+            sequence.Insert(rise, rect.DOLocalRotate(new Vector3(0f, 0f, pose.z), RiseSeconds).SetEase(Ease.OutCubic));
+
+            // 맨 윗장부터 반듯하게 내려앉기
+            var land = LandDelay + (_cards.Count - 1 - i) * LandInterval;
+            sequence.Insert(land, rect.DOAnchorPos(target, LandSeconds).SetEase(Ease.OutBack, 1.1f));
+            sequence.Insert(land, rect.DOLocalRotate(Vector3.zero, LandSeconds).SetEase(Ease.OutCubic));
         }
+
+        sequence.InsertCallback(LandDelay, () => SoundPlayer.Play(Sound.CardDeal));
         _dealTween = sequence.OnComplete(() =>
         {
             // 카드 정리 완료 뒤에만 맨 윗장 입력 허용

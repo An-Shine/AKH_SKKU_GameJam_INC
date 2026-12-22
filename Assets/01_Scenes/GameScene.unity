@@ -1264,6 +1264,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: View::CardFace
   _background: {fileID: 89783791}
+  _back: {fileID: 0}
   _art: {fileID: 2028446065}
   _label: {fileID: 765917865}
 --- !u!114 &89783794
@@ -6297,6 +6298,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: View::CardFace
   _background: {fileID: 644195967}
+  _back: {fileID: 21300000, guid: 10dec624fea366a42bb36fd2f4755d2a, type: 3}
   _art: {fileID: 1170233377}
   _label: {fileID: 1663506592}
 --- !u!1 &662441317
@@ -7862,6 +7864,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: View::CardFace
   _background: {fileID: 878445324}
+  _back: {fileID: 0}
   _art: {fileID: 1066698969}
   _label: {fileID: 88875697}
 --- !u!114 &878445324
@@ -8317,6 +8320,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: View::CardFace
   _background: {fileID: 922786529}
+  _back: {fileID: 0}
   _art: {fileID: 2119677085}
   _label: {fileID: 993935870}
 --- !u!114 &922786529
@@ -18004,6 +18008,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: View::CardFace
   _background: {fileID: 1849942683}
+  _back: {fileID: 0}
   _art: {fileID: 1948933498}
   _label: {fileID: 1473510089}
 --- !u!114 &1849942683

@@ -7,7 +7,11 @@ using UnityEngine.UI;
 public sealed class PackOpeningView : MonoBehaviour
 {
     private const float FrameSeconds = 0.08f;
-    private const float ExitSeconds = 0.24f;
+    // 포장지가 기울며 화면 아래로 빠지는 시간, 거리, 각도
+    private const float ExitSeconds = 0.45f;
+    private const float ExitY = -950f;
+    private const float ExitAngle = 10f;
+
     private const float BodyWidth = 85f;
     private const float BodyHeight = 155f;
 
@@ -48,8 +52,7 @@ public sealed class PackOpeningView : MonoBehaviour
         // 모든 프레임의 몸통 중심을 같은 버튼 중심에 고정
         _packIndex = packIndex;
         _art.sprite = _packs[packIndex].Frames[0];
-        _art.color = Color.white;
-        _art.rectTransform.anchoredPosition = Vector2.zero;
+        ResetArt();
         float scale = isEnlarged ? 3f : 2f;
         _button.GetComponent<RectTransform>().sizeDelta = new Vector2(BodyWidth, BodyHeight) * scale;
         _art.rectTransform.sizeDelta = _art.sprite.rect.size * scale;
@@ -75,11 +78,11 @@ public sealed class PackOpeningView : MonoBehaviour
             _opening.AppendCallback(() => _art.sprite = frames[frame]);
         }
 
-        // 열린 포장지 뒤로 카드 준비 후 포장지 아래로 퇴장
+        // 열린 포장지 뒤로 카드 준비 후 포장지가 왼쪽으로 기울며 화면 아래로 퇴장
         _opening.AppendInterval(0.1f);
         _opening.AppendCallback(() => opened?.Invoke());
-        _opening.Append(_art.rectTransform.DOAnchorPosY(-180f, ExitSeconds).SetEase(Ease.InQuad));
-        _opening.Join(_art.DOFade(0f, ExitSeconds));
+        _opening.Append(_art.rectTransform.DOAnchorPosY(ExitY, ExitSeconds).SetEase(Ease.InCubic));
+        _opening.Join(_art.rectTransform.DOLocalRotate(new Vector3(0f, 0f, ExitAngle), ExitSeconds).SetEase(Ease.OutQuad));
         _opening.OnComplete(() =>
         {
             // 완료 콜백 이전 잠금 해제와 다음 재생 준비
@@ -97,13 +100,19 @@ public sealed class PackOpeningView : MonoBehaviour
         _packIndex = -1;
         if (_art)
         {
-            _art.color = Color.white;
-            _art.rectTransform.anchoredPosition = Vector2.zero;
+            ResetArt();
         }
         if (_button)
         {
             _button.interactable = true;
         }
+    }
+
+    private void ResetArt()
+    {
+        // 퇴장하며 옮긴 위치와 각도 복구
+        _art.rectTransform.anchoredPosition = Vector2.zero;
+        _art.rectTransform.localRotation = Quaternion.identity;
     }
 
     private void OnDisable()

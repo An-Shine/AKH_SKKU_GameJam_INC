@@ -9,6 +9,7 @@ public sealed class CardFace : MonoBehaviour
     private static readonly Color BackColor = new Color(0.24f, 0.32f, 0.48f);
 
     [SerializeField] private Image _background;
+    [SerializeField] private Sprite _back;
     [SerializeField] private RawImage _art;
     [SerializeField] private TMP_Text _label;
 
@@ -65,11 +66,13 @@ public sealed class CardFace : MonoBehaviour
 
     private void Refresh()
     {
-        // 이미지가 있으면 이미지, 없으면 등급 색과 약자
+        // 뒷면은 뒷면 그림, 앞면은 이미지가 있으면 이미지, 없으면 등급 색과 약자
         var hasArt = _isFaceUp && _texture != null;
         _art.texture = _texture;
         _art.enabled = hasArt;
-        _background.color = _isFaceUp ? ColorOf(_grade.DisplayColor) : BackColor;
+        var hasBack = !_isFaceUp && _back != null;
+        _background.sprite = hasBack ? _back : null;
+        _background.color = hasBack ? Color.white : _isFaceUp ? ColorOf(_grade.DisplayColor) : BackColor;
         _label.text = _isFaceUp && !hasArt ? _grade.Label : "";
     }
 
