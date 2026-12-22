@@ -12,6 +12,8 @@ public sealed class PackPanelView : MonoBehaviour
     [SerializeField] private RectTransform _panel;
     [SerializeField] private Button _toggleButton;
     [SerializeField] private TMP_Text _toggleLabel;
+    [SerializeField] private RectTransform _collection;
+    [SerializeField] private float _collectionCollapsedX = 200f;
 
     // 팩 순서대로 한 줄씩
     [SerializeField] private TMP_Text[] _nameLabels;
@@ -21,13 +23,19 @@ public sealed class PackPanelView : MonoBehaviour
 
     private UnityAction[] _buyActions;
     private Tween _slide;
+    private Tween _collectionSlide;
     private float _openX;
+    private float _collectionOpenX;
     private bool _isCollapsed;
 
     private void Awake()
     {
         // 열린 위치 저장과 팩마다 구매 입력 준비
         _openX = _panel.anchoredPosition.x;
+        if (_collection)
+        {
+            _collectionOpenX = _collection.anchoredPosition.x;
+        }
         _toggleLabel.text = "<";
         _buyActions = new UnityAction[_buyButtons.Length];
         for (int i = 0; i < _buyButtons.Length; i++)
@@ -61,6 +69,7 @@ public sealed class PackPanelView : MonoBehaviour
 
         _runner.Changed -= Refresh;
         _slide?.Kill();
+        _collectionSlide?.Kill();
     }
 
     private void Refresh()
@@ -94,5 +103,12 @@ public sealed class PackPanelView : MonoBehaviour
         _slide?.Kill();
         float target = _isCollapsed ? -_panel.rect.width : _openX;
         _slide = _panel.DOAnchorPosX(target, 0.24f).SetEase(Ease.OutCubic).SetUpdate(true);
+        if (_collection)
+        {
+            // 상점 접힘 상태에 맞춰 도감 버튼도 함께 이동
+            _collectionSlide?.Kill();
+            float collectionTarget = _isCollapsed ? _collectionCollapsedX : _collectionOpenX;
+            _collectionSlide = _collection.DOAnchorPosX(collectionTarget, 0.24f).SetEase(Ease.OutCubic).SetUpdate(true);
+        }
     }
 }

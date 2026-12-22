@@ -18,6 +18,7 @@ public sealed class TableView : MonoBehaviour
     [SerializeField] private CardView _cardTemplate;
     [SerializeField] private RectTransform _cardStack;
     [SerializeField] private RectTransform _dragLayer;
+    [SerializeField] private PackOpeningView _packOpening;
 
     // 왼쪽 도감과 오른쪽 판매 패널
     [SerializeField] private RectTransform _keepZone;
@@ -29,6 +30,8 @@ public sealed class TableView : MonoBehaviour
     private Game _game;
     private CardView _movingCard;
     private bool _isPackEnlarged;
+    private Tween _dealTween;
+    private bool _isDealing;
 
     public RectTransform DragLayer => _dragLayer;
 
@@ -51,12 +54,14 @@ public sealed class TableView : MonoBehaviour
         // 연결 해제
         _packButton.onClick.RemoveListener(ClickPack);
         _runner.Changed -= Refresh;
+        Clear();
     }
 
     public void TurnUpCard(CardView card)
     {
         // 맨 윗장만 뒤집기
-        if (_movingCard != null || card != _cards.LastOrDefault())
+        if (_movingCard != null || _isDealing || (_packOpening && _packOpening.IsPlaying)
+            || card != _cards.LastOrDefault())
         {
             return;
         }
@@ -88,7 +93,8 @@ public sealed class TableView : MonoBehaviour
     public bool CanDrag(CardView card)
     {
         // 선택을 기다리는 히트 카드만 허용
-        return card == _cards.LastOrDefault() && card.IsFaceUp && _movingCard == null
+        return !_isDealing && !(_packOpening && _packOpening.IsPlaying)
+            && card == _cards.LastOrDefault() && card.IsFaceUp && _movingCard == null
             && _runner.Screen == GameScreen.Playing && _game.Dex.PendingHit.HasValue && !_saleBasket.IsPreviewOpen;
     }
 
@@ -123,6 +129,13 @@ public sealed class TableView : MonoBehaviour
 
     private void ClickPack()
     {
+        // 예약이 없거나 재생 중일 때 중복 입력 차단
+        if (_runner.Screen != GameScreen.Playing || _game == null || _game.IsBusy
+            || _game.Reservations.Count == 0 || _isDealing || (_packOpening && _packOpening.IsPlaying))
+        {
+            return;
+        }
+
         // 첫 클릭은 확대, 두 번째 클릭은 개봉
         if (!_isPackEnlarged)
         {
@@ -131,8 +144,55 @@ public sealed class TableView : MonoBehaviour
             return;
         }
 
+        // 포장지가 열린 뒤에만 실제 예약 팩의 개봉 확정
+        if (_packOpening && _packOpening.Play(OpenAnimatedPack, FinishOpening))
+        {
+            _flowHint.text = "팩 개봉 중";
+        }
+    }
+
+    private void OpenAnimatedPack()
+    {
+        // 화면 전환으로 판이 바뀐 경우 예약과 카드 생성 중단
+        if (_runner.Screen != GameScreen.Playing || _runner.Game != _game)
+        {
+            return;
+        }
+
+        if (_runner.TryStartNextPack())
+        {
+            DealCards();
+            _isDealing = true;
+        }
+    }
+
+    private void FinishOpening()
+    {
+        // 포장지가 사라진 뒤 카드더미를 짧게 펼쳤다가 정리
+        _packButton.gameObject.SetActive(false);
         _isPackEnlarged = false;
-        _runner.TryStartNextPack();
+        if (_cards.Count == 0)
+        {
+            _isDealing = false;
+            Refresh();
+            return;
+        }
+
+        var sequence = DOTween.Sequence().SetUpdate(true);
+        for (int i = 0; i < _cards.Count; i++)
+        {
+            var rect = _cards[i].GetComponent<RectTransform>();
+            Vector2 target = CardPosition(i);
+            rect.anchoredPosition = target + new Vector2((i - 2) * 18f, 42f + i * 10f);
+            sequence.Join(rect.DOAnchorPos(target, 0.22f).SetEase(Ease.OutCubic));
+        }
+        _dealTween = sequence.OnComplete(() =>
+        {
+            // 카드 정리 완료 뒤에만 맨 윗장 입력 허용
+            _dealTween = null;
+            _isDealing = false;
+            Refresh();
+        });
     }
 
     private void Refresh()
@@ -144,7 +204,20 @@ public sealed class TableView : MonoBehaviour
             _game = _runner.Game;
         }
 
-        if (_runner.Screen != GameScreen.Playing || _movingCard != null)
+        // 다른 화면으로 이동하면 개봉 예약을 더 진행하지 않고 표시 정리
+        if (_runner.Screen != GameScreen.Playing)
+        {
+            Clear();
+            return;
+        }
+
+        // 자동 수익과 추가 구매 알림이 개봉 연출을 덮어쓰지 않게 중단
+        if ((_packOpening && _packOpening.IsPlaying) || _isDealing)
+        {
+            return;
+        }
+
+        if (_movingCard != null)
         {
             return;
         }
@@ -160,7 +233,7 @@ public sealed class TableView : MonoBehaviour
         _packButton.gameObject.SetActive(hasPack);
         if (hasPack)
         {
-            _packButton.GetComponent<RectTransform>().sizeDelta = _isPackEnlarged ? new Vector2(300f, 420f) : new Vector2(180f, 260f);
+            _packOpening.Show(_game.Reservations[0], _isPackEnlarged);
             _packLabel.text = _runner.Spec.Packs[_game.Reservations[0]].Name;
         }
 
@@ -189,6 +262,8 @@ public sealed class TableView : MonoBehaviour
             _cards.Add(card);
         }
 
+        LayoutCards();
+
         if (isHitPending)
         {
             _cards[_cards.Count - 1].TurnUp();
@@ -207,10 +282,33 @@ public sealed class TableView : MonoBehaviour
         var card = _cards[_cards.Count - 1];
         _cards.RemoveAt(_cards.Count - 1);
         Destroy(card.gameObject);
+        LayoutCards();
+    }
+
+    private Vector2 CardPosition(int index)
+    {
+        // 남은 맨 윗장의 중심을 작업대 원점에 고정
+        float offset = (index - _cards.Count + 1) * 10f;
+        return new Vector2(offset, offset);
+    }
+
+    private void LayoutCards()
+    {
+        // 분류 후 다음 카드도 같은 화면 중앙에 배치
+        for (int i = 0; i < _cards.Count; i++)
+        {
+            _cards[i].GetComponent<RectTransform>().anchoredPosition = CardPosition(i);
+        }
     }
 
     private void Clear()
     {
+        // 중단된 개봉과 카드더미 정리 연출 종료
+        _packOpening?.Cancel();
+        _dealTween?.Kill();
+        _dealTween = null;
+        _isDealing = false;
+
         // 놓인 카드와 팩 모두 제거, 이동 중인 카드의 트윈은 SetLink로 함께 종료
         while (_cards.Count > 0)
         {

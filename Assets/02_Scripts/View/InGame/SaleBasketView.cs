@@ -19,6 +19,7 @@ public sealed class SaleBasketView : MonoBehaviour
     [SerializeField] private Button _previewButton;
     [SerializeField] private CardFace _previewFace;
     [SerializeField] private TMP_Text _previewLabel;
+    [SerializeField] private SaleResultView _saleResult;
 
     private Game _game;
     private RectTransform _lastRow;
@@ -54,6 +55,7 @@ public sealed class SaleBasketView : MonoBehaviour
         _sellButton.onClick.RemoveListener(SellAll);
         _previewButton.onClick.RemoveListener(ClosePreview);
         _runner.Changed -= Refresh;
+        _saleResult.Hide();
     }
 
     private void Refresh()
@@ -61,7 +63,13 @@ public sealed class SaleBasketView : MonoBehaviour
         // 플레이 중에만 갱신
         if (_runner.Screen != GameScreen.Playing)
         {
+            _saleResult.Hide();
             return;
+        }
+
+        if (_game != _runner.Game)
+        {
+            _saleResult.Hide();
         }
 
         // 바구니는 뒤에 쌓이거나 통째로 비므로, 줄었거나 판이 바뀌었을 때만 처음부터 다시 그리기
@@ -176,7 +184,22 @@ public sealed class SaleBasketView : MonoBehaviour
 
     private void SellAll()
     {
-        // 바구니 전체 정산, 목록은 Changed를 받아 비우기
-        _runner.Settle();
+        // 정산으로 비워지기 전 실제 판매 장수 보관
+        if (_runner.Screen != GameScreen.Playing || _runner.Game == null)
+        {
+            return;
+        }
+        int cardCount = _runner.Game.Dex.SellBasket.Count;
+        if (cardCount == 0)
+        {
+            return;
+        }
+
+        // 보너스를 포함한 실제 지급액으로 결과 표시, 엔딩 화면에서는 생략
+        decimal amount = _runner.Settle();
+        if (amount > 0m && _runner.Screen == GameScreen.Playing)
+        {
+            _saleResult.Show(cardCount, amount);
+        }
     }
 }
