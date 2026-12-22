@@ -73,7 +73,7 @@ public sealed class EndingView : MonoBehaviour
     private async UniTaskVoid LoadImageAsync(string cardId)
     {
         // 받는 동안 다른 카드로 바뀌었거나 받지 못했으면 등급과 시세만 표시
-        var texture = await CardImages.LoadAsync(CardUrl.HighImage(cardId), destroyCancellationToken);
+        var texture = await CardImages.LoadAsync(cardId, true, destroyCancellationToken);
         if (texture != null && cardId == _shownCardId)
         {
             _cardImage.texture = texture;

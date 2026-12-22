@@ -17,11 +17,34 @@ public static class CardImages
     // 받는 중인 이미지, 같은 이미지를 동시에 요청하면 함께 기다리기
     private static readonly Dictionary<string, UniTaskCompletionSource<Texture2D>> Loading = new Dictionary<string, UniTaskCompletionSource<Texture2D>>();
 
+    // 이미 받은 이미지 중 원하는 크기를 먼저, 없으면 다른 크기, 둘 다 없으면 null
+    public static Texture2D Find(string cardId, bool isLarge)
+    {
+        // 받은 목록에서만 찾기
+        var small = FindLoaded(CardUrl.LowImage(cardId));
+        var large = FindLoaded(CardUrl.HighImage(cardId));
+        return isLarge ? large ?? small : small ?? large;
+    }
+
     // 받지 못하면 null
-    public static UniTask<Texture2D> LoadAsync(string url, CancellationToken cancellationToken)
+    public static async UniTask<Texture2D> LoadAsync(string cardId, bool isLarge, CancellationToken cancellationToken)
+    {
+        // 작은 이미지가 서버에 없는 카드는 큰 이미지로 대신
+        var small = isLarge ? null : await LoadUrlAsync(CardUrl.LowImage(cardId), cancellationToken);
+        return small ?? await LoadUrlAsync(CardUrl.HighImage(cardId), cancellationToken);
+    }
+
+    private static Texture2D FindLoaded(string url)
+    {
+        // 지워진 텍스처는 ??가 걸러내지 못하므로 진짜 null로 변환
+        return Loaded.TryGetValue(url, out var loaded) && loaded != null ? loaded : null;
+    }
+
+    private static UniTask<Texture2D> LoadUrlAsync(string url, CancellationToken cancellationToken)
     {
         // 이미 받은 이미지 재사용 (에디터에서 Play를 끝내면 텍스처가 지워지므로 null도 확인)
-        if (Loaded.TryGetValue(url, out var loaded) && loaded != null)
+        var loaded = FindLoaded(url);
+        if (loaded != null)
         {
             return UniTask.FromResult(loaded);
         }
@@ -38,15 +61,15 @@ public static class CardImages
     }
 
     // 여러 이미지를 동시 요청 수만큼 나눠 미리 받기, 실패한 것은 필요할 때 다시 받음
-    public static UniTask PreloadAsync(IEnumerable<string> urls, int concurrency, CancellationToken cancellationToken)
+    public static UniTask PreloadAsync(IEnumerable<string> cardIds, bool isLarge, int concurrency, CancellationToken cancellationToken)
     {
-        // 작업자마다 남은 주소를 하나씩 꺼내 받기
-        var rest = new Queue<string>(urls);
+        // 작업자마다 남은 카드를 하나씩 꺼내 받기
+        var rest = new Queue<string>(cardIds);
         async UniTask WorkAsync()
         {
             while (rest.Count > 0)
             {
-                await LoadAsync(rest.Dequeue(), cancellationToken);
+                await LoadAsync(rest.Dequeue(), isLarge, cancellationToken);
             }
         }
 

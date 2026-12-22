@@ -376,18 +376,29 @@ public sealed class GameRunner : MonoBehaviour
         _imageLoading = CancellationTokenSource.CreateLinkedTokenSource(destroyCancellationToken);
         var cancellationToken = _imageLoading.Token;
 
-        // 주로 살 비싼 해금 팩부터, 그다음 잠긴 팩을 해금 순서대로
-        var packs = Game.Packs;
+        // 작은 이미지를 주로 살 비싼 해금 팩부터, 그다음 잠긴 팩을 해금 순서대로
+        var game = Game;
         var unlockedCount = CountUnlocked();
-        var order = Enumerable.Range(0, unlockedCount).Reverse().Concat(Enumerable.Range(unlockedCount, packs.Count - unlockedCount));
+        var order = Enumerable.Range(0, unlockedCount).Reverse()
+            .Concat(Enumerable.Range(unlockedCount, game.Packs.Count - unlockedCount)).ToArray();
         foreach (var packIndex in order)
         {
-            var urls = Spec.Grades.SelectMany(row => packs[packIndex].Cards.CardsOf(row.Grade))
-                .Where(card => card.HasImage)
-                .Select(card => CardUrl.HighImage(card.Id));
-            await CardImages.PreloadAsync(urls, ImageConcurrency, cancellationToken);
+            await CardImages.PreloadAsync(ImageCardIds(game.Packs[packIndex]), false, ImageConcurrency, cancellationToken);
             firstPack?.TrySetResult();
         }
+
+        // 작업대에 쓸 큰 이미지는 같은 순서로, 잠긴 팩은 해금될 때까지 대기
+        foreach (var packIndex in order)
+        {
+            await UniTask.WaitUntil(() => game.IsUnlocked(packIndex), cancellationToken: cancellationToken);
+            await CardImages.PreloadAsync(ImageCardIds(game.Packs[packIndex]), true, ImageConcurrency, cancellationToken);
+        }
+    }
+
+    private IEnumerable<string> ImageCardIds(GamePack pack)
+    {
+        // 팩에 수록한 카드 중 이미지가 있는 것
+        return Spec.Grades.SelectMany(row => pack.Cards.CardsOf(row.Grade)).Where(card => card.HasImage).Select(card => card.Id);
     }
 
     private void StopImageLoading()

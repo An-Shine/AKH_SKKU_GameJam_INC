@@ -17,17 +17,18 @@ public sealed class CardFace : MonoBehaviour
     private Texture2D _texture;
     private bool _isFaceUp;
 
-    public void Show(CardCandidate card, GradeRow grade, bool isFaceUp)
+    // isLarge: 크게 보이는 곳이면 작은 이미지를 먼저 보여 준 뒤 큰 이미지로 교체
+    public void Show(CardCandidate card, GradeRow grade, bool isFaceUp, bool isLarge)
     {
         // 뒷면일 때부터 이미지를 받아 뒤집는 순간의 기다림 줄이기
         _card = card;
         _grade = grade;
-        _texture = null;
+        _texture = card.HasImage ? CardImages.Find(card.Id, isLarge) : null;
         _isFaceUp = isFaceUp;
         Refresh();
         if (card.HasImage)
         {
-            LoadAsync(card.Id).Forget();
+            LoadAsync(card.Id, isLarge).Forget();
         }
     }
 
@@ -38,11 +39,24 @@ public sealed class CardFace : MonoBehaviour
         Refresh();
     }
 
-    private async UniTaskVoid LoadAsync(string cardId)
+    private async UniTaskVoid LoadAsync(string cardId, bool isLarge)
     {
-        // 작은 칸에도 미리 받은 큰 이미지 사용 (low.jpg는 없는 카드가 있음), 받는 동안 다른 카드로 바뀌었으면 버리기
-        var texture = await CardImages.LoadAsync(CardUrl.HighImage(cardId), destroyCancellationToken);
-        if (cardId == _card.Id)
+        // 보일 이미지가 없을 때만 작은 이미지부터 받기
+        if (_texture == null)
+        {
+            SetTexture(cardId, await CardImages.LoadAsync(cardId, false, destroyCancellationToken));
+        }
+
+        if (isLarge)
+        {
+            SetTexture(cardId, await CardImages.LoadAsync(cardId, true, destroyCancellationToken));
+        }
+    }
+
+    private void SetTexture(string cardId, Texture2D texture)
+    {
+        // 받지 못했거나 받는 동안 다른 카드로 바뀌었으면 버리기
+        if (texture != null && cardId == _card.Id)
         {
             _texture = texture;
             Refresh();

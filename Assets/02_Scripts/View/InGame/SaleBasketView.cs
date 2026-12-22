@@ -107,7 +107,7 @@ public sealed class SaleBasketView : MonoBehaviour
         item.gameObject.SetActive(true);
 
         // 카드 이미지와 한 장 가격
-        item.GetComponentInChildren<CardFace>().Show(card.Card, GradeOf(card), true);
+        item.GetComponentInChildren<CardFace>().Show(card.Card, GradeOf(card), true, false);
         item.Find("Price").GetComponent<TMP_Text>().text = MoneyText.Format(_game.CardValue(card.Card.Id));
         item.GetComponent<Button>().onClick.AddListener(() => Preview(card));
         _shownCount++;
@@ -163,7 +163,7 @@ public sealed class SaleBasketView : MonoBehaviour
         if (_isInsight)
         {
             _previewButton.gameObject.SetActive(true);
-            _previewFace.Show(card.Card, GradeOf(card), true);
+            _previewFace.Show(card.Card, GradeOf(card), true, true);
             _previewLabel.text = CardText.NameAndPrice(card.Card.Id, _game.CardValue(card.Card.Id));
         }
     }

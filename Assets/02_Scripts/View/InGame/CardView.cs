@@ -31,7 +31,7 @@ public sealed class CardView : MonoBehaviour, IPointerClickHandler,
         _infoText = infoText;
         _infoLabel.text = "";
         _rectTransform = GetComponent<RectTransform>();
-        _face.Show(card.Card, grade, false);
+        _face.Show(card.Card, grade, false, true);
         SetInputEnabled(false);
     }
 
