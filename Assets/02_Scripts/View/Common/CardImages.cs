@@ -1,15 +1,16 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.Networking;
 
-// 카드 이미지를 받아 한 번 받은 것은 다시 받지 않기
+// 카드 이미지를 받아 한 번 받은 것은 다시 받지 않기, 껐다 켜도 남게 파일로도 저장
 public static class CardImages
 {
-    // 이미지 서버는 동시 요청이 연결 하나의 속도(약 60KB/s)를 나눠 써서 오래 걸릴 수 있음
+    // 큰 이미지 서버는 동시 요청이 연결 하나의 속도(약 60KB/s)를 나눠 써서 오래 걸릴 수 있음
     private const int TimeoutSeconds = 30;
 
     private static readonly Dictionary<string, Texture2D> Loaded = new Dictionary<string, Texture2D>();
@@ -29,7 +30,7 @@ public static class CardImages
     // 받지 못하면 null
     public static async UniTask<Texture2D> LoadAsync(string cardId, bool isLarge, CancellationToken cancellationToken)
     {
-        // 작은 이미지가 서버에 없는 카드는 큰 이미지로 대신
+        // 작은 이미지를 받지 못한 카드는 큰 이미지로 대신
         var small = isLarge ? null : await LoadUrlAsync(CardUrl.LowImage(cardId), cancellationToken);
         return small ?? await LoadUrlAsync(CardUrl.HighImage(cardId), cancellationToken);
     }
@@ -89,22 +90,67 @@ public static class CardImages
 
     private static async UniTaskVoid DownloadAsync(string url, UniTaskCompletionSource<Texture2D> loading)
     {
+        // 저장한 파일을 먼저 읽고, 없거나 깨졌으면 서버에서 받아 저장
+        var file = CacheFile(url);
+        var texture = file != null && File.Exists(file) ? await RequestAsync(new Uri(file).AbsoluteUri, null) : null;
+        if (texture == null)
+        {
+            texture = await RequestAsync(url, file);
+        }
+
         // 실패해도 게임이 멈추지 않게 null로 완료
-        Texture2D texture = null;
+        if (texture != null)
+        {
+            Loaded[url] = texture;
+        }
+
+        Loading.Remove(url);
+        loading.TrySetResult(texture);
+    }
+
+    // saveFile: 받은 이미지를 저장할 파일, 저장하지 않으면 null
+    private static async UniTask<Texture2D> RequestAsync(string url, string saveFile)
+    {
+        // 받지 못한 이미지는 등급 색과 약자로 표시
         using var request = UnityWebRequestTexture.GetTexture(url, true);
         request.timeout = TimeoutSeconds;
         try
         {
             await request.SendWebRequest();
-            texture = DownloadHandlerTexture.GetContent(request);
-            Loaded[url] = texture;
         }
         catch (UnityWebRequestException)
         {
-            // 받지 못한 이미지는 등급 색과 약자로 표시
+            return null;
         }
 
-        Loading.Remove(url);
-        loading.TrySetResult(texture);
+        var texture = DownloadHandlerTexture.GetContent(request);
+        if (saveFile != null)
+        {
+            Save(saveFile, request.downloadHandler.data);
+        }
+
+        return texture;
+    }
+
+    private static string CacheFile(string url)
+    {
+        // WebGL은 브라우저가 저장하므로 제외, 주소마다 다른 파일 이름 사용
+        return Application.platform == RuntimePlatform.WebGLPlayer
+            ? null
+            : Path.Combine(Application.temporaryCachePath, "cards", new Uri(url).AbsolutePath.Trim('/').Replace('/', '_'));
+    }
+
+    private static void Save(string file, byte[] data)
+    {
+        // 저장하지 못해도 다음에 다시 받으면 되므로 계속 진행
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(file));
+            File.WriteAllBytes(file, data);
+        }
+        catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
+        {
+            Debug.LogWarning("카드 이미지 저장 실패: " + exception.Message);
+        }
     }
 }

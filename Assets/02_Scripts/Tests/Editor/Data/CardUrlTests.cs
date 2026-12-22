@@ -19,10 +19,10 @@ public class CardUrlTests
     }
 
     [Test]
-    public void 작은_이미지_주소는_세트와_번호로_만든다()
+    public void 작은_이미지_주소는_옮겨_둔_버킷의_카드_ID로_만든다()
     {
         // 실행과 확인: 작은 이미지
-        Assert.That(CardUrl.LowImage("sv06.5-080"), Is.EqualTo("https://assets.tcgdex.net/en/sv/sv06.5/080/low.jpg"));
+        Assert.That(CardUrl.LowImage("sv06.5-080"), Is.EqualTo(SupabaseConfig.Url + "/storage/v1/object/public/cards/sv06.5-080.jpg"));
     }
 
     [Test]

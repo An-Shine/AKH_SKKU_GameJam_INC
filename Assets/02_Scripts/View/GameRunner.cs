@@ -381,6 +381,10 @@ public sealed class GameRunner : MonoBehaviour
         var unlockedCount = CountUnlocked();
         var order = Enumerable.Range(0, unlockedCount).Reverse()
             .Concat(Enumerable.Range(unlockedCount, game.Packs.Count - unlockedCount)).ToArray();
+
+        // 이어하기면 지금 화면에 보이는 작업대와 바구니, 도감 카드의 작은 이미지부터
+        var visibleIds = game.ActiveCards.Concat(game.Dex.SellBasket).Select(opened => opened.Card.Id).Concat(game.Dex.RegisteredIds).Distinct();
+        await CardImages.PreloadAsync(visibleIds, false, ImageConcurrency, cancellationToken);
         foreach (var packIndex in order)
         {
             await CardImages.PreloadAsync(ImageCardIds(game.Packs[packIndex]), false, ImageConcurrency, cancellationToken);

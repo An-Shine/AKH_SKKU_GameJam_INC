@@ -1,10 +1,13 @@
 using System;
 
-// TCGdex 검색과 상세 및 이미지 주소
+// TCGdex 검색과 상세 및 큰 이미지 주소, 옮겨 둔 작은 이미지 주소
 public static class CardUrl
 {
     private const string Api = "https://api.tcgdex.net/v2/en/cards";
-    private const string Images = "https://assets.tcgdex.net/en/sv";
+    private const string LargeImages = "https://assets.tcgdex.net/en/sv";
+
+    // TCGdex 이미지 서버가 느려 작은 이미지만 옮겨 둔 공개 버킷
+    private const string SmallImages = SupabaseConfig.Url + "/storage/v1/object/public/cards";
 
     public static string Search(string rarity)
     {
@@ -21,18 +24,12 @@ public static class CardUrl
     public static string LowImage(string cardId)
     {
         // 목록과 도감에 쓰는 작은 이미지
-        return $"{ImageBase(cardId)}/low.jpg";
+        return $"{SmallImages}/{cardId}.jpg";
     }
 
     public static string HighImage(string cardId)
     {
         // 개봉 연출과 확대에 쓰는 큰 이미지
-        return $"{ImageBase(cardId)}/high.jpg";
-    }
-
-    private static string ImageBase(string cardId)
-    {
-        // "세트-번호"를 "세트/번호"로 변환
-        return $"{Images}/{cardId.Replace('-', '/')}";
+        return $"{LargeImages}/{cardId.Replace('-', '/')}/high.jpg";
     }
 }
