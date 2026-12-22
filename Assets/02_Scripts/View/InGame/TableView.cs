@@ -78,7 +78,8 @@ public sealed class TableView : MonoBehaviour
         // 일반 카드는 잠시 보여 준 뒤 신규면 도감, 중복이면 바구니로 이동
         var isNew = !_game.Dex.IsRegistered(card.Card.Card.Id);
         var zone = isNew ? _keepZone : _sellZone;
-        _flowHint.text = isNew ? "신규! 도감에 등록" : "중복 카드는 판매 바구니로";
+        var bonus = _game.CardValue(card.Card.Card.Id) * _runner.Spec.Settings.RegistrationBonusRate;
+        _flowHint.text = isNew ? "신규! 도감에 등록 +" + MoneyText.Format(bonus) : "중복 카드는 판매 바구니로";
         _movingCard = card;
         card.SetInputEnabled(false);
         DOTween.Sequence()

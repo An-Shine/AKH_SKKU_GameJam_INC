@@ -73,7 +73,7 @@ public sealed class CardFace : MonoBehaviour
         _label.text = _isFaceUp && !hasArt ? _grade.Label : "";
     }
 
-    private static Color ColorOf(string displayColor)
+    public static Color ColorOf(string displayColor)
     {
         // 기획 표의 색 이름을 화면 색으로 변환
         switch (displayColor)
