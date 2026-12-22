@@ -10,14 +10,14 @@ public sealed class SaleEffect
     // 도트 하나는 기준 해상도의 4픽셀
     public const int DotSize = 4;
     public const float CountStart = 0.2f;
-    public const float Done = 1.3f;
+    public const float Done = 0.75f;
     public const float PanelOut = FlyStart + FlyCount * FlyGap + 0.35f;
-    public const float Duration = 4.3f;
+    public const float Duration = Done + 3f;
 
     private const int Width = 480;
     private const int Height = 270;
     private const int FlyCount = 20;
-    private const float FlyStart = 1.95f;
+    private const float FlyStart = Done + 0.65f;
     private const float FlyGap = 0.045f;
     private const float FlySeconds = 0.5f;
     private const float Step = 1f / 30f;
@@ -173,7 +173,7 @@ public sealed class SaleEffect
         // 금액이 오를수록 더 많은 동전 쏟기
         if (_time > CountStart && _time < Done + 0.12f)
         {
-            _dueCoins += (34f + 74f * Mathf.InverseLerp(CountStart, Done, _time)) * seconds;
+            _dueCoins += (68f + 148f * Mathf.InverseLerp(CountStart, Done, _time)) * seconds;
             for (; _dueCoins >= 1f; _dueCoins--)
             {
                 var x = Range(4f - HalfWidth, HalfWidth - 4f);
@@ -330,7 +330,7 @@ public sealed class SaleEffect
         // 창 뒤: 종이, 쏟아지는 동전, 창 안에 있는 날아갈 동전, 위쪽 섬광
         _dots = _back;
         Array.Clear(_dots, 0, _dots.Length);
-        DrawPapers(1f - Mathf.InverseLerp(2.9f, 4.1f, _time));
+        DrawPapers(1f - Mathf.InverseLerp(Done + 1.6f, Done + 2.8f, _time));
         DrawCoins();
         DrawFlying(true);
         DrawFlare((_time - Done) / 0.22f);
