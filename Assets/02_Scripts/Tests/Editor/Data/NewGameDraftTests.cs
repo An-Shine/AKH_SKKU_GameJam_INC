@@ -300,6 +300,20 @@ public class NewGameDraftTests
     }
 
     [Test]
+    public void 판을_완성하면_팩끼리_겹치는_카드가_없다()
+    {
+        // 준비: 시세를 모두 받은 새 판
+        var game = CreateGame();
+
+        // 실행: 모든 팩의 수록 카드 모으기
+        var ids = game.Packs.SelectMany(pack => Enumerable.Range(1, 8).SelectMany(grade => pack.Cards.CardsOf(grade)))
+            .Select(card => card.Id).ToList();
+
+        // 확인: 수록 장수의 합과 서로 다른 카드 수 모두 88
+        Assert.That(new[] { ids.Count, ids.Distinct().Count() }, Is.EqualTo(new[] { 88, 88 }));
+    }
+
+    [Test]
     public void 등급_5_시세가_2달러이고_6부터_8등급이_50달러면_레어_팩_가격은_0_71이다()
     {
         // 준비: 5등급 2.00, 6~8등급 50.00인 시세

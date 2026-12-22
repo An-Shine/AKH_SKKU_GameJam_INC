@@ -75,8 +75,19 @@ public sealed class NewGameDraft
             cardPoolByGrade[grade] = picked;
         }
 
-        // 해금 순서대로 팩별 수록 목록 뽑기
-        var packCards = spec.Packs.Select(pack => PackCardList.Draw(pack.Cards, cardPoolByGrade, random)).ToArray();
+        // 해금 순서대로 팩별 수록 목록 뽑기 (뽑은 카드는 남은 카드에서 빼서 팩끼리 겹침 방지)
+        var restByGrade = new Dictionary<int, IReadOnlyList<CardCandidate>>(cardPoolByGrade);
+        var packCards = new List<PackCardList>();
+        foreach (var pack in spec.Packs)
+        {
+            var cards = PackCardList.Draw(pack.Cards, restByGrade, random);
+            packCards.Add(cards);
+            foreach (var grade in cardPoolByGrade.Keys)
+            {
+                restByGrade[grade] = restByGrade[grade].Except(cards.CardsOf(grade)).ToList();
+            }
+        }
+
         draft = new NewGameDraft(spec, cardPoolByGrade, packCards, random);
         return true;
     }
