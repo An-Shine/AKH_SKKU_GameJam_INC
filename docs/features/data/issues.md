@@ -11,7 +11,7 @@
   - 서버 저장은 한 번에 하나만 보낸다. 보내는 동안 생긴 저장은 가장 최신 것 하나만 남겼다가 이어서 보낸다. 늦게 도착한 옛 저장이 최신 저장을 덮지 않게 하기 위해서다.
   - 저장소 인터페이스(`ICardSource`, `ISpecSource`, `ISaveStorage`)는 만들지 않는다. 구현이 하나씩뿐이고, 비동기라 "Core는 동기 코드" 규칙과도 맞지 않는다.
 - 확인한 사실(2026-12-22, 실제 호출):
-  - TCGdex 등급 검색 8개로 SV 카드 3,269장을 받았고, 이미지가 없는 카드는 1등급 24장뿐이다. 이미지가 있는 3,245장은 모두 카드 ID `sv06.5-080`에서 `https://assets.tcgdex.net/en/sv/sv06.5/080`을 만들 수 있다. 그래서 세이브에 이미지 주소가 없어도 된다.
+  - TCGdex 등급 검색 8개로 SV 카드 3,269장을 받았고, 이미지가 없는 카드는 1등급 24장뿐이다. 이미지가 있는 3,245장은 모두 카드 ID `sv06.5-080`에서 `https://assets.tcgdex.net/en/sv/sv06.5/080`을 만들 수 있다. 그래서 세이브에 이미지 주소가 없어도 된다. 2026-12-23에 ME 7개 세트 1,104장을 더해 4,349장이 되었고, 큰 이미지는 `en/me/` 폴더에 있다.
   - 카드 상세의 시세는 `pricing.tcgplayer` 아래 `holofoil` 같은 변형마다 `marketPrice`로 온다. 같은 자리에 `unit`, `updated` 글자 값도 있다.
   - 없는 카드 ID는 404다.
 
@@ -82,8 +82,8 @@
 - AC-3 Given `tcgplayer`가 null이거나 없는 응답, 또는 모든 marketPrice가 null인 응답, When 시세를 읽으면, Then 시세 없음이다.
 - AC-4 Given `cardmarket`(유로)에만 가격이 있는 응답, When 시세를 읽으면, Then 시세 없음이다.
 - AC-5 Given JSON이 아닌 응답, When 검색이나 시세를 해석하면, Then 예외가 밖으로 나오지 않고 검색은 실패, 시세는 없음이다.
-- AC-6 Given 카드 ID `sv06.5-080`, When 이미지 주소를 만들면, Then 작은 이미지는 `https://assets.tcgdex.net/en/sv/sv06.5/080/low.jpg`, 큰 이미지는 같은 주소의 `/high.jpg`다.
-- AC-7 Given rarity `Special illustration rare`, When 검색 주소를 만들면, Then 공백이 인코딩되고 `id=like:sv*` 조건이 들어 있다.
+- AC-6 Given 카드 ID `sv06.5-080`, When 이미지 주소를 만들면, Then 작은 이미지는 `https://assets.tcgdex.net/en/sv/sv06.5/080/low.jpg`, 큰 이미지는 같은 주소의 `/high.jpg`다. (2026-12-23 추가) `me02.5-080`의 큰 이미지는 `https://assets.tcgdex.net/en/me/me02.5/080/high.jpg`다.
+- AC-7 Given rarity `Special illustration rare`, When 검색 주소를 만들면, Then 공백이 인코딩되고 `id=like:sv*%7Cme*` 조건이 들어 있다.
 
 ### 직접 확인
 
