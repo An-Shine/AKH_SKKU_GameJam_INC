@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
@@ -11,29 +13,74 @@ public static class CardImages
 
     private static readonly Dictionary<string, Texture2D> Loaded = new Dictionary<string, Texture2D>();
 
+    // 받는 중인 이미지, 같은 이미지를 동시에 요청하면 함께 기다리기
+    private static readonly Dictionary<string, UniTaskCompletionSource<Texture2D>> Loading = new Dictionary<string, UniTaskCompletionSource<Texture2D>>();
+
     // 받지 못하면 null
-    public static async UniTask<Texture2D> LoadAsync(string url, CancellationToken cancellationToken)
+    public static UniTask<Texture2D> LoadAsync(string url, CancellationToken cancellationToken)
     {
         // 이미 받은 이미지 재사용 (에디터에서 Play를 끝내면 텍스처가 지워지므로 null도 확인)
         if (Loaded.TryGetValue(url, out var loaded) && loaded != null)
         {
-            return loaded;
+            return UniTask.FromResult(loaded);
         }
 
-        // 실패해도 게임이 멈추지 않게 null 반환
+        // 기다리던 화면이 사라져도 다른 화면이 쓰도록 받기는 계속
+        if (!Loading.TryGetValue(url, out var loading))
+        {
+            loading = new UniTaskCompletionSource<Texture2D>();
+            Loading[url] = loading;
+            DownloadAsync(url, loading).Forget();
+        }
+
+        return loading.Task.AttachExternalCancellation(cancellationToken);
+    }
+
+    // 여러 이미지를 동시 요청 수만큼 나눠 미리 받기, 실패한 것은 필요할 때 다시 받음
+    public static UniTask PreloadAsync(IEnumerable<string> urls, int concurrency, CancellationToken cancellationToken)
+    {
+        // 작업자마다 남은 주소를 하나씩 꺼내 받기
+        var rest = new Queue<string>(urls);
+        async UniTask WorkAsync()
+        {
+            while (rest.Count > 0)
+            {
+                await LoadAsync(rest.Dequeue(), cancellationToken);
+            }
+        }
+
+        return UniTask.WhenAll(Enumerable.Range(0, Math.Min(concurrency, rest.Count)).Select(_ => WorkAsync()));
+    }
+
+    // 지난 판의 이미지를 메모리에서 제거
+    public static void Clear()
+    {
+        foreach (var texture in Loaded.Values)
+        {
+            UnityEngine.Object.Destroy(texture);
+        }
+
+        Loaded.Clear();
+    }
+
+    private static async UniTaskVoid DownloadAsync(string url, UniTaskCompletionSource<Texture2D> loading)
+    {
+        // 실패해도 게임이 멈추지 않게 null로 완료
+        Texture2D texture = null;
         using var request = UnityWebRequestTexture.GetTexture(url, true);
         request.timeout = TimeoutSeconds;
         try
         {
-            await request.SendWebRequest().ToUniTask(cancellationToken: cancellationToken);
+            await request.SendWebRequest();
+            texture = DownloadHandlerTexture.GetContent(request);
+            Loaded[url] = texture;
         }
         catch (UnityWebRequestException)
         {
-            return null;
+            // 받지 못한 이미지는 등급 색과 약자로 표시
         }
 
-        var texture = DownloadHandlerTexture.GetContent(request);
-        Loaded[url] = texture;
-        return texture;
+        Loading.Remove(url);
+        loading.TrySetResult(texture);
     }
 }

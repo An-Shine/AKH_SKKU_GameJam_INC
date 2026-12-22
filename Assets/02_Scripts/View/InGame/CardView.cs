@@ -31,7 +31,7 @@ public sealed class CardView : MonoBehaviour, IPointerClickHandler,
         _priceText = priceText;
         _priceLabel.text = "";
         _rectTransform = GetComponent<RectTransform>();
-        _face.Show(card.Card, grade, true, false);
+        _face.Show(card.Card, grade, false);
         SetInputEnabled(false);
     }
 

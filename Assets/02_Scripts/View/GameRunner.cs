@@ -14,6 +14,7 @@ public sealed class GameRunner : MonoBehaviour
     private SaveStore _store;
     private SaveTiming _saveTiming;
     private Func<UniTask> _retry;
+    private int _preloadedPackCount;
 
     // 화면에 보일 값이 바뀔 때마다 알림
     public event Action Changed;
@@ -166,6 +167,8 @@ public sealed class GameRunner : MonoBehaviour
             Save(trigger.Value);
         }
 
+        PreloadUnlockedPacks();
+
         Changed?.Invoke();
         return true;
     }
@@ -303,7 +306,7 @@ public sealed class GameRunner : MonoBehaviour
         if (Game.TryRestore(load.Save, _random, out var game))
         {
             Game = game;
-            Show(GameScreen.Playing, null);
+            StartPlaying();
             return;
         }
 
@@ -326,7 +329,36 @@ public sealed class GameRunner : MonoBehaviour
         Game = draft.Complete(await source.LoadMarketPricesAsync(draft.CardIdsToPrice, destroyCancellationToken));
         LastBestCard = null;
         Save(SaveTrigger.NewGameStarted);
+        StartPlaying();
+    }
+
+    private void StartPlaying()
+    {
+        // 지난 판의 이미지를 지우고 해금한 팩의 이미지부터 받기
+        CardImages.Clear();
+        _preloadedPackCount = 0;
+        PreloadUnlockedPacks();
         Show(GameScreen.Playing, null);
+    }
+
+    private void PreloadUnlockedPacks()
+    {
+        // 새로 해금한 팩이 있을 때만, 주로 살 비싼 팩부터 수록 카드 이미지 받기
+        var unlockedCount = CountUnlocked();
+        if (unlockedCount <= _preloadedPackCount)
+        {
+            return;
+        }
+
+        var urls = Enumerable.Range(_preloadedPackCount, unlockedCount - _preloadedPackCount)
+            .Reverse()
+            .SelectMany(packIndex => Spec.Grades.SelectMany(row => Game.Packs[packIndex].Cards.CardsOf(row.Grade)))
+            .Where(card => card.HasImage)
+            .Select(card => CardUrl.HighImage(card.Id))
+            .Distinct()
+            .ToArray();
+        _preloadedPackCount = unlockedCount;
+        CardImages.PreloadAsync(urls, Spec.Settings.ApiConcurrency, destroyCancellationToken).Forget();
     }
 
     private async UniTask SignOutAsync()
