@@ -326,7 +326,6 @@ public sealed class TableView : MonoBehaviour
             var opened = _game.ActiveCards[i];
             var card = Instantiate(_cardTemplate, _cardStack);
             card.gameObject.SetActive(true);
-            card.GetComponent<RectTransform>().anchoredPosition = new Vector2(_cards.Count * 10f, _cards.Count * 10f);
             card.Initialize(this, opened, GradeOf(opened.Grade), opened.Grade >= _runner.Spec.Settings.PriceDisplayMinGrade
                 ? CardText.NameAndPrice(opened.Card.Id, _game.CardValue(opened.Card.Id))
                 : "");
@@ -358,8 +357,8 @@ public sealed class TableView : MonoBehaviour
 
     private Vector2 CardPosition(int index)
     {
-        // 남은 맨 윗장의 중심을 작업대 원점에 고정
-        float offset = (index - _cards.Count + 1) * 10f;
+        // 남은 맨 윗장의 중심을 작업대 원점에 고정하고 뒤 카드는 오른쪽 위로 어긋나게 배치
+        float offset = (_cards.Count - 1 - index) * 10f;
         return new Vector2(offset, offset);
     }
 
