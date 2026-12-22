@@ -184,7 +184,7 @@ public sealed class TableView : MonoBehaviour
             card.gameObject.SetActive(true);
             card.GetComponent<RectTransform>().anchoredPosition = new Vector2(_cards.Count * 10f, _cards.Count * 10f);
             card.Initialize(this, opened, GradeOf(opened.Grade), opened.Grade >= _runner.Spec.Settings.PriceDisplayMinGrade
-                ? MoneyText.Format(_game.CardValue(opened.Card.Id))
+                ? CardText.NameAndPrice(opened.Card.Id, _game.CardValue(opened.Card.Id))
                 : "");
             _cards.Add(card);
         }

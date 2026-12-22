@@ -8,7 +8,7 @@ public sealed class CardView : MonoBehaviour, IPointerClickHandler,
     IBeginDragHandler, IDragHandler, IEndDragHandler
 {
     [SerializeField] private CardFace _face;
-    [SerializeField] private TMP_Text _priceLabel;
+    [SerializeField] private TMP_Text _infoLabel;
 
     private TableView _owner;
     private RectTransform _rectTransform;
@@ -16,20 +16,20 @@ public sealed class CardView : MonoBehaviour, IPointerClickHandler,
     private Transform _originParent;
     private Vector2 _originPosition;
     private Vector2 _pointerOffset;
-    private string _priceText;
+    private string _infoText;
     private bool _isDragging;
 
     public OpenedCard Card { get; private set; }
 
     public bool IsFaceUp { get; private set; }
 
-    public void Initialize(TableView owner, OpenedCard card, GradeRow grade, string priceText)
+    public void Initialize(TableView owner, OpenedCard card, GradeRow grade, string infoText)
     {
         // 뒷면으로 놓고 맨 윗장이 될 때까지 입력 차단
         _owner = owner;
         Card = card;
-        _priceText = priceText;
-        _priceLabel.text = "";
+        _infoText = infoText;
+        _infoLabel.text = "";
         _rectTransform = GetComponent<RectTransform>();
         _face.Show(card.Card, grade, false);
         SetInputEnabled(false);
@@ -43,10 +43,10 @@ public sealed class CardView : MonoBehaviour, IPointerClickHandler,
 
     public void TurnUp()
     {
-        // 앞면과 가격 표시
+        // 앞면과 이름 및 가격 표시
         IsFaceUp = true;
         _face.TurnUp();
-        _priceLabel.text = _priceText;
+        _infoLabel.text = _infoText;
     }
 
     public void OnPointerClick(PointerEventData eventData)

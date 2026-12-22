@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Linq;
 using Cysharp.Threading.Tasks;
 using TMPro;
@@ -50,11 +49,11 @@ public sealed class EndingView : MonoBehaviour
 
     private void ShowCard(BestCardSave best)
     {
-        // 최고 카드의 등급과 시세, 5등급 이상을 못 뽑은 판이면 비우기
+        // 최고 카드의 등급과 이름 및 시세, 5등급 이상을 못 뽑은 판이면 비우기
         var row = best == null ? null : _runner.Spec.Grades.FirstOrDefault(grade => grade.Grade == best.Grade);
         _cardText.text = row == null
             ? ""
-            : $"{row.Label} ★{best.Grade}\n${best.MarketPrice.ToString("N2", CultureInfo.InvariantCulture)}";
+            : $"{row.Label} ★{best.Grade}\n{CardText.NameAndPrice(best.Card.Id, best.MarketPrice)}";
 
         // 같은 카드면 이미지를 다시 받지 않기
         var cardId = row == null ? null : best.Card.Id;

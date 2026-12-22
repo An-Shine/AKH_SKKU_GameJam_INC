@@ -18,6 +18,7 @@ public sealed class SaleBasketView : MonoBehaviour
     [SerializeField] private TMP_Text _sellLabel;
     [SerializeField] private Button _previewButton;
     [SerializeField] private CardFace _previewFace;
+    [SerializeField] private TMP_Text _previewLabel;
 
     private Game _game;
     private RectTransform _lastRow;
@@ -158,11 +159,12 @@ public sealed class SaleBasketView : MonoBehaviour
 
     private void Preview(OpenedCard card)
     {
-        // 확인 탭에서만 확대
+        // 확인 탭에서만 확대, 이름과 가격도 표시
         if (_isInsight)
         {
             _previewButton.gameObject.SetActive(true);
             _previewFace.Show(card.Card, GradeOf(card), true);
+            _previewLabel.text = CardText.NameAndPrice(card.Card.Id, _game.CardValue(card.Card.Id));
         }
     }
 
