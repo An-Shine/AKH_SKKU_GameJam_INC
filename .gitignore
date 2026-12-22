@@ -87,3 +87,6 @@ Tools/Lint/obj/
 
 # 스킬 로컬 설치본 (스킬은 전역 설치)
 .agents/
+
+# UI 콘셉트 이미지 같은 생성 결과물
+/output/
