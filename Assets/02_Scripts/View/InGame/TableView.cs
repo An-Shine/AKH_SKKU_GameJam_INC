@@ -57,7 +57,41 @@ public sealed class TableView : MonoBehaviour
     private Tween _dealTween;
     private bool _isDealing;
 
+    // 첫 팩 안내 중에는 원래 안내를 숨기고, 놓을 곳이 정해진 단계면 그곳에만 놓기
+    private bool _isGuided;
+    private RectTransform _guidedZone;
+    private bool _isHintVisible = true;
+
     public RectTransform DragLayer => _dragLayer;
+
+    // 맨 윗장, 없으면 null
+    public CardView TopCard => _cards.LastOrDefault();
+
+    // 작업대에 놓인 카드의 자리, 끌고 있는 카드 제외
+    public IEnumerable<RectTransform> StackedCards => _cards.Where(card => card.transform.parent == _cardStack).Select(card => (RectTransform)card.transform);
+
+    // 등록할 수 없는 카드가 저절로 바구니로 가는 중
+    public bool IsAutoMoving => _movingCard != null;
+
+    // 플레이어 입력을 받지 않는 연출 중
+    public bool IsAnimating => IsAutoMoving || _isDealing || _hitReveal.IsPlaying || (_packOpening && _packOpening.IsPlaying);
+
+    // zone: 카드를 놓을 수 있는 유일한 곳, 없으면 null
+    public void SetGuide(bool isGuided, RectTransform zone)
+    {
+        if (_isGuided == isGuided && _guidedZone == zone)
+        {
+            return;
+        }
+
+        _isGuided = isGuided;
+        _guidedZone = zone;
+        SetHintVisible(_isHintVisible);
+        if (_game != null && !IsAnimating)
+        {
+            RefreshHint();
+        }
+    }
 
     private void Awake()
     {
@@ -109,7 +143,8 @@ public sealed class TableView : MonoBehaviour
     // 글자와 배경 칸을 함께 표시하거나 숨기기
     private void SetHintVisible(bool isVisible)
     {
-        _flowHint.transform.parent.gameObject.SetActive(isVisible);
+        _isHintVisible = isVisible;
+        _flowHint.transform.parent.gameObject.SetActive(isVisible && !_isGuided);
     }
 
     private void ShowFront(CardView card)
@@ -171,6 +206,12 @@ public sealed class TableView : MonoBehaviour
         // 왼쪽 도감이면 등록, 오른쪽 판매 패널이면 판매, 그 밖이거나 등록할 수 없으면 거부
         var register = RectTransformUtility.RectangleContainsScreenPoint(_keepZone, screenPosition, null);
         if (!CanDrag(card) || (register && !_game.CanRegisterNextCard) || (!register && !RectTransformUtility.RectangleContainsScreenPoint(_sellZone, screenPosition, null)))
+        {
+            return false;
+        }
+
+        // 안내 중에는 가리킨 곳에만 놓기
+        if (_guidedZone != null && _guidedZone != (register ? _keepZone : _sellZone))
         {
             return false;
         }
@@ -464,7 +505,7 @@ public sealed class TableView : MonoBehaviour
         // 지금 할 수 있는 동작 안내
         var top = _runner.Screen == GameScreen.Playing ? _cards.LastOrDefault() : null;
         var isChoosing = top != null && top.IsFaceUp && _movingCard == null;
-        SetGuides(isChoosing && _game.CanRegisterNextCard, isChoosing);
+        SetGuides(isChoosing && !_isGuided && _game.CanRegisterNextCard, isChoosing && !_isGuided);
         if (_runner.Screen != GameScreen.Playing)
         {
             return;

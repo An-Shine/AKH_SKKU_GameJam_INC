@@ -103,7 +103,7 @@ public sealed class NewGameDraft
 
         // 첫 팩 가격으로 시작 자금, 마지막 팩 가격으로 판매 엔딩 금액을 정해 판 조립
         var settings = _spec.Settings;
-        return new Game(
+        var game = new Game(
             _spec.Packs.Select((pack, index) => new GamePack(pack.Slots, _packCards[index], prices[index])).ToArray(),
             cardValues,
             PackPricing.StartingMoney(prices[0].Price, settings.StartingMoneyMultiplier),
@@ -113,6 +113,8 @@ public sealed class NewGameDraft
             _random,
             PackPricing.SalesEnding(prices[prices.Count - 1].Price, settings.SalesEndingMultiplier),
             settings.AutoProcessPackIndex);
+        game.StartTutorials();
+        return game;
     }
 
     // 카드풀 전체의 카드 ID → 판매가

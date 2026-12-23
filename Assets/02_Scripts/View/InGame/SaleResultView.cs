@@ -42,6 +42,8 @@ public sealed class SaleResultView : MonoBehaviour
     private float _hold;
     private bool _isPlaying;
 
+    public bool IsPlaying => _isPlaying;
+
     private void Awake()
     {
         // 첫 판매 전에는 결과와 연출 숨기기

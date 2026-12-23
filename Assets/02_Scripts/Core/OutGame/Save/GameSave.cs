@@ -52,6 +52,9 @@ public sealed class GameSave
 
     public bool TutorialHitUsed { get; set; }
 
+    // 아직 보여 주지 않은 안내, 안내를 넣기 전의 세이브는 null
+    public List<Tutorial> PendingTutorials { get; set; }
+
     // 최고 카드가 없으면 null
     public BestCardSave BestCard { get; set; }
 

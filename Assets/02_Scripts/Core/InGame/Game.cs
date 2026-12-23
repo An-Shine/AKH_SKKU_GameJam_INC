@@ -23,6 +23,7 @@ public sealed class Game
     private readonly int _autoProcessPackIndex;
     private readonly int[] _feverCounts;
     private readonly int[] _itemLevels = new int[ItemShop.ItemCount];
+    private readonly List<Tutorial> _pendingTutorials = new List<Tutorial>();
     private readonly BestCardTracker _bestCardTracker = new BestCardTracker();
 
     public Game(IReadOnlyList<GamePack> packs, IReadOnlyDictionary<string, decimal> cardValues,
@@ -144,6 +145,7 @@ public sealed class Game
             FeverCounts = _feverCounts.ToList(),
             ItemLevels = _itemLevels.ToList(),
             TutorialHitUsed = TutorialHitUsed,
+            PendingTutorials = _pendingTutorials.ToList(),
             BestCard = BestCard is BestCard best
                 ? new BestCardSave
                 {
@@ -230,6 +232,9 @@ public sealed class Game
         game.Dex.Restore(save.RegisteredIds, save.SellBasket.Select(ToOpenedCard).ToArray());
         game.Progress.Restore(save.SalesEndingAchieved);
         game.TutorialHitUsed = save.TutorialHitUsed;
+
+        // 안내가 없던 세이브는 이미 진행 중인 판이라 안내 생략
+        game._pendingTutorials.AddRange(save.PendingTutorials ?? new List<Tutorial>());
 
         // 아이템이 없던 세이브는 0단계부터 시작
         save.ItemLevels?.CopyTo(game._itemLevels);
@@ -318,6 +323,7 @@ public sealed class Game
             && (save.ItemLevels == null
                 || (save.ItemLevels.Count == ItemShop.ItemCount
                     && save.ItemLevels.Select((level, index) => level >= 0 && level <= ItemShop.MaxLevel((ShopItem)index)).All(isValid => isValid)))
+            && (save.PendingTutorials == null || save.PendingTutorials.All(tutorial => Enum.IsDefined(typeof(Tutorial), tutorial)))
             && save.RegisteredIds != null
             && save.RegisteredIds.Distinct().Count() == save.RegisteredIds.Count
             && save.RegisteredIds.All(id => ListedCards(save.Packs).Any(card => card.Id == id))
@@ -443,6 +449,29 @@ public sealed class Game
             _feverCounts[i] = Math.Min(_feverCounts[i], FeverLimit(i));
         }
         return true;
+    }
+
+    // 새 게임이면 모든 안내를 보여 줄 것으로 준비
+    public void StartTutorials()
+    {
+        _pendingTutorials.Clear();
+        _pendingTutorials.AddRange((Tutorial[])Enum.GetValues(typeof(Tutorial)));
+    }
+
+    public bool IsTutorialPending(Tutorial tutorial)
+    {
+        return _pendingTutorials.Contains(tutorial);
+    }
+
+    public void FinishTutorial(Tutorial tutorial)
+    {
+        _pendingTutorials.RemoveAll(pending => pending == tutorial);
+    }
+
+    // 건너뛰면 상황별 안내까지 모두 생략
+    public void SkipTutorials()
+    {
+        _pendingTutorials.Clear();
     }
 
     // 부적을 반영한 앞 4장의 등급 표

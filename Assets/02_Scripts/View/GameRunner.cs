@@ -151,6 +151,17 @@ public sealed class GameRunner : MonoBehaviour
         return true;
     }
 
+    // 본 안내는 다음 저장 때 함께 저장
+    public void FinishTutorial(Tutorial tutorial)
+    {
+        Game?.FinishTutorial(tutorial);
+    }
+
+    public void SkipTutorials()
+    {
+        Game?.SkipTutorials();
+    }
+
     public bool TryStartNextPack()
     {
         // 다음 예약 팩 개봉

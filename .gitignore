@@ -94,3 +94,11 @@ Tools/Lint/obj/
 # 구매 효과음: 라이선스상 원본 파일 공유 금지
 /Assets/SynthSFX/
 /Assets/SynthSFX.meta
+
+# 구매 에셋 Dialogue System: 라이선스상 원본 파일 공유 금지
+/Assets/Plugins/Pixel Crushers/
+/Assets/Plugins/Pixel Crushers.meta
+/Assets/Editor Default Resources/
+/Assets/Editor Default Resources.meta
+/Assets/Gizmos/
+/Assets/Gizmos.meta
