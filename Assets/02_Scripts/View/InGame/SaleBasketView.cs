@@ -30,6 +30,7 @@ public sealed class SaleBasketView : MonoBehaviour
     [SerializeField] private Color _unselectedTextColor = new Color(1f, 0.88f, 0.78f);
     [SerializeField] private Button _previewButton;
     [SerializeField] private CardFace _previewFace;
+    [SerializeField] private GradeTagView _previewGradeTag;
     [SerializeField] private TMP_Text _previewLabel;
     [SerializeField] private SaleResultView _saleResult;
 
@@ -193,12 +194,13 @@ public sealed class SaleBasketView : MonoBehaviour
 
     private void Preview(OpenedCard card)
     {
-        // 확인 탭에서만 확대, 이름과 가격도 표시
+        // 확인 탭에서만 확대, 등급과 이름, 가격도 표시
         if (_isInsight)
         {
             SoundPlayer.Play(Sound.Click);
             _previewButton.gameObject.SetActive(true);
             _previewFace.Show(card.Card, GradeOf(card), true, true);
+            _previewGradeTag.Show(GradeOf(card), !card.Card.IsUnknown);
             _previewLabel.text = CardText.NameAndPrice(card.Card.Id, _game.CardValue(card.Card.Id));
         }
     }

@@ -7,12 +7,15 @@ public static class PackOpener
     // 히트 판정 난수 해상도 (random.Next(HitRollResolution), 0.01%p 단위)
     public const int HitRollResolution = 10000;
 
-    // 평소 등급 몫에서 0.05%를 떼어 낸 판정 구간
-    private const int UnknownRollStart = 9990;
-    private const int UnknownRollEnd = 9995;
+    // 수록하지 않은 카드가 나오는 첫 팩의 순서 (0부터, 유니크 팩)
+    public const int FirstUnknownPackOrder = 2;
+
+    // 평소 등급 몫에서 0.7%를 떼어 낸 판정 구간
+    private const int UnknownRollStart = 9900;
+    private const int UnknownRollEnd = 9970;
 
     // hitChance: 0~1
-    public static IReadOnlyList<OpenedCard> Open(PackSlots slots, PackCardList cards, decimal hitChance, IRandomSource random)
+    public static IReadOnlyList<OpenedCard> Open(PackSlots slots, PackCardList cards, decimal hitChance, IRandomSource random, bool hasUnknown = false)
     {
         // 슬롯 구성·수록 목록·난수 없음 거부
         if (slots == null)
@@ -47,7 +50,7 @@ public static class PackOpener
         // 히트 판정 (확률이 0이나 1이어도 늘 한 번 굴리기)
         var roll = random.Next(HitRollResolution);
         var isHit = roll < hitChance * HitRollResolution;
-        if (!isHit && roll >= UnknownRollStart && roll < UnknownRollEnd)
+        if (hasUnknown && !isHit && roll >= UnknownRollStart && roll < UnknownRollEnd)
         {
             opened.Add(new OpenedCard(new CardCandidate(CardCandidate.UnknownId, false), slots.NormalGrade, false));
             return opened;
@@ -71,7 +74,7 @@ public static class PackOpener
 
         // 설정된 대상 팩의 미사용 확정만 히트 확률 1로 적용
         var forceHit = packOrder == tutorialHitPackOrder && !tutorialHitUsed;
-        var opened = Open(slots, cards, forceHit ? 1m : hitChance, random);
+        var opened = Open(slots, cards, forceHit ? 1m : hitChance, random, packOrder >= FirstUnknownPackOrder);
 
         // 개봉 성공 뒤 이번 호출의 확정 소비 알림
         tutorialHitConsumed = forceHit;

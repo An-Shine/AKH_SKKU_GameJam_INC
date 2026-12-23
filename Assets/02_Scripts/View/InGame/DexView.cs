@@ -32,6 +32,7 @@ public sealed class DexView : MonoBehaviour
     // 등록한 카드 확대
     [SerializeField] private Button _previewButton;
     [SerializeField] private CardFace _previewFace;
+    [SerializeField] private GradeTagView _previewGradeTag;
     [SerializeField] private TMP_Text _previewLabel;
 
     private readonly List<DexSlotView> _slots = new List<DexSlotView>();
@@ -186,10 +187,11 @@ public sealed class DexView : MonoBehaviour
 
     private void Preview(CardCandidate card, GradeRow grade)
     {
-        // 큰 그림과 이름, 가격
+        // 큰 그림과 등급, 이름, 가격
         SoundPlayer.Play(Sound.Click);
         _previewButton.gameObject.SetActive(true);
         _previewFace.Show(card, grade, true, true);
+        _previewGradeTag.Show(grade, true);
         _previewLabel.text = CardText.NameAndPrice(card.Id, _game.CardValue(card.Id));
     }
 

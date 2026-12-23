@@ -10,11 +10,7 @@ public sealed class CardView : MonoBehaviour, IPointerClickHandler,
     [SerializeField] private CardFace _face;
     [SerializeField] private TMP_Text _infoLabel;
 
-    // 카드 왼쪽 위에 걸친 등급표와 1등급부터의 그림
-    [SerializeField] private Image _gradeTag;
-    [SerializeField] private TMP_Text _gradeTagLabel;
-    [SerializeField] private Sprite[] _gradeTagSprites;
-    [SerializeField] private Color _darkTextColor = new Color(0.23f, 0.11f, 0.14f);
+    [SerializeField] private GradeTagView _gradeTag;
 
     private TableView _owner;
     private RectTransform _rectTransform;
@@ -39,11 +35,8 @@ public sealed class CardView : MonoBehaviour, IPointerClickHandler,
         _rectTransform = GetComponent<RectTransform>();
         _face.Show(card.Card, grade, false, true);
 
-        // 등급표는 뒤집을 때까지 숨기고, 밝은 회색·금색·프리즘에서는 어두운 글자 사용
-        _gradeTag.gameObject.SetActive(false);
-        _gradeTag.sprite = _gradeTagSprites[grade.Grade - 1];
-        _gradeTagLabel.text = grade.Label;
-        _gradeTagLabel.color = grade.Grade <= 2 || grade.Grade >= 7 ? _darkTextColor : Color.white;
+        // 등급표는 뒤집을 때까지 숨기기
+        _gradeTag.Show(grade, false);
         SetInputEnabled(false);
     }
 

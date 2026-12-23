@@ -20,6 +20,11 @@ public sealed class PackTipView : MonoBehaviour
     private const float PointerOffset = 96f;
     private const float PointerMinOffset = 32f;
 
+    // ??? 줄이 있을 때의 안내판과 판 그림 높이, 줄 간격
+    private const float TallHeight = 652f;
+    private const float TallBoardHeight = 664f;
+    private const float RowSpacing = 48f;
+
     [SerializeField] private GameRunner _runner;
     [SerializeField] private TableView _table;
     [SerializeField] private RectTransform _panel;
@@ -36,6 +41,13 @@ public sealed class PackTipView : MonoBehaviour
     [SerializeField] private TMP_Text[] _rowNames;
     [SerializeField] private TMP_Text[] _rowChances;
     [SerializeField] private RectTransform _hitTag;
+
+    // 등급 목록 아래의 ??? 줄, 없는 팩이면 줄을 숨기고 아래 내용을 올린 짧은 판 사용
+    [SerializeField] private GameObject _unknownRow;
+    [SerializeField] private RectTransform _lower;
+    [SerializeField] private Image _board;
+    [SerializeField] private Sprite _shortBoard;
+    [SerializeField] private Sprite _tallBoard;
 
     // 5번째 카드의 확정과 히트 순서
     [SerializeField] private Image[] _slotCards;
@@ -177,6 +189,15 @@ public sealed class PackTipView : MonoBehaviour
                 _hitTag.anchoredPosition = new Vector2(_hitTag.anchoredPosition.x, _rows[i].anchoredPosition.y);
             }
         }
+
+        // ??? 줄이 있는 팩인지에 따라 안내판 높이 맞추기
+        var hasUnknown = _packIndex >= PackOpener.FirstUnknownPackOrder;
+        var cut = hasUnknown ? 0f : RowSpacing;
+        _unknownRow.SetActive(hasUnknown);
+        _lower.anchoredPosition = new Vector2(0f, cut);
+        _panel.sizeDelta = new Vector2(_panel.sizeDelta.x, TallHeight - cut);
+        _board.sprite = hasUnknown ? _tallBoard : _shortBoard;
+        _board.rectTransform.sizeDelta = new Vector2(_board.rectTransform.sizeDelta.x, TallBoardHeight - cut);
 
         // 5번째 카드의 확정 등급과 히트 등급
         ShowSlot(0, pack.Slots.NormalGrade);

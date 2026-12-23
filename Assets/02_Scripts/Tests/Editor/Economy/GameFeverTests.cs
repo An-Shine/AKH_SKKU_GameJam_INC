@@ -61,13 +61,14 @@ public class GameFeverTests
         }
     }
 
-    [TestCase(9989, false)]
-    [TestCase(9990, true)]
-    [TestCase(9994, true)]
-    [TestCase(9995, false)]
-    public void 수록하지_않은_카드는_정한_구간에서만_나온다(int roll, bool expected)
+    [TestCase(2, 9899, false)]
+    [TestCase(2, 9900, true)]
+    [TestCase(2, 9969, true)]
+    [TestCase(2, 9970, false)]
+    [TestCase(0, 9900, false)]
+    public void 수록하지_않은_카드는_세_번째_팩부터_정한_구간에서만_나온다(int packIndex, int roll, bool expected)
     {
-        var card = Open(Create(new FakeRandom { HitRoll = roll }));
+        var card = Open(Create(new FakeRandom { HitRoll = roll }), packIndex);
         Assert.That((card.Card.IsUnknown, card.IsHit), Is.EqualTo((expected, false)));
     }
 
@@ -77,16 +78,16 @@ public class GameFeverTests
         // 준비: 게이지가 1인 판에서 5번째 카드만 남기고 처리
         var random = new FakeRandom();
         var game = Create(random);
-        Open(game);
-        random.HitRoll = 9990;
-        game.TryBuy(0);
+        Open(game, 2);
+        random.HitRoll = 9900;
+        game.TryBuy(2);
         game.TryStartNextPack();
         for (int i = 0; i < 4; i++)
         {
             game.TryProcessNextCard(false);
         }
         game.Settle();
-        var before = (game.Money, game.TotalSales, game.Dex.RegisteredIds.Count, game.FeverCount(0), game.BestCard?.Card.Id);
+        var before = (game.Money, game.TotalSales, game.Dex.RegisteredIds.Count, game.FeverCount(2), game.BestCard?.Card.Id);
 
         // 실행: 저장했다가 되돌린 판에서 바구니에 넣고, 한 번 더 되돌린 뒤 정산
         var restored = Game.TryRestore(game.ToSave(), random, out game, new[] { 3, 3, 3 });
@@ -99,7 +100,7 @@ public class GameFeverTests
         // 확인: 0달러에 팔리고 나머지는 그대로
         Assert.That((restored, canRegister, isDone, game.IsBusy), Is.EqualTo((true, false, true, false)));
         Assert.That((basketCount, amount, game.Dex.SellBasket.Count), Is.EqualTo((1, 0m, 0)));
-        Assert.That((game.Money, game.TotalSales, game.Dex.RegisteredIds.Count, game.FeverCount(0), game.BestCard?.Card.Id), Is.EqualTo(before));
+        Assert.That((game.Money, game.TotalSales, game.Dex.RegisteredIds.Count, game.FeverCount(2), game.BestCard?.Card.Id), Is.EqualTo(before));
     }
 
     [Test]
