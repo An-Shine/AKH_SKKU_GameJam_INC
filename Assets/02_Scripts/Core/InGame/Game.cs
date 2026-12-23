@@ -5,6 +5,9 @@ using System.Linq;
 // 팩 구매와 순차 개봉 및 카드 분류를 경제 규칙으로 연결
 public sealed class Game
 {
+    // 판매 바구니에 쌓아 둘 수 있는 장수
+    public const int MaxBasketCards = 15;
+
     private const int MaxGrade = 8;
     private const int CardsPerPack = 5;
 
@@ -522,6 +525,9 @@ public sealed class Game
         EvaluateProgress();
         return true;
     }
+
+    // 판매 바구니 상한을 넘어 저절로 팔아야 하는지 여부
+    public bool IsBasketOverLimit => CanPlay && Dex.SellBasket.Count > MaxBasketCards;
 
     public decimal Settle()
     {

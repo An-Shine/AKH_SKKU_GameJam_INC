@@ -9,6 +9,9 @@ public sealed class SoundPlayer : MonoBehaviour
     private static SoundPlayer _instance;
 
     [SerializeField] private AudioSource _source;
+
+    // 도중에 끊는 소리 전용, 다른 효과음은 함께 끊기지 않게 분리
+    [SerializeField] private AudioSource _chargeSource;
     [SerializeField] private SoundClips[] _sounds;
 
     [Serializable]
@@ -32,8 +35,27 @@ public sealed class SoundPlayer : MonoBehaviour
 
     public static void Play(Sound sound)
     {
+        PlayOn(_instance ? _instance._source : null, sound);
+    }
+
+    // StopCharge를 부르면 도중에 끊기는 소리 재생
+    public static void PlayCharge(Sound sound)
+    {
+        PlayOn(_instance ? _instance._chargeSource : null, sound);
+    }
+
+    public static void StopCharge()
+    {
+        if (_instance && _instance._chargeSource)
+        {
+            _instance._chargeSource.Stop();
+        }
+    }
+
+    private static void PlayOn(AudioSource source, Sound sound)
+    {
         // 씬에 재생기가 없으면 소리 없이 진행
-        if (!_instance)
+        if (!source)
         {
             return;
         }
@@ -43,7 +65,7 @@ public sealed class SoundPlayer : MonoBehaviour
         var clip = entry == null || entry.Clips.Length == 0 ? null : entry.Clips[UnityEngine.Random.Range(0, entry.Clips.Length)];
         if (clip)
         {
-            _instance._source.PlayOneShot(clip, entry.Volume);
+            source.PlayOneShot(clip, entry.Volume);
         }
     }
 

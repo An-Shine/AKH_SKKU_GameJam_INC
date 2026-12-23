@@ -83,6 +83,12 @@ public sealed class SaleBasketView : MonoBehaviour
         {
             _saleResult.Hide();
         }
+        else if (_game.IsBasketOverLimit)
+        {
+            // 상한을 넘긴 카드까지 저절로 판매, 정산 알림에서 빈 바구니로 다시 갱신
+            SellAll();
+            return;
+        }
 
         // 바구니는 뒤에 쌓이거나 통째로 비므로, 줄었거나 판이 바뀌었을 때만 처음부터 다시 그리기
         var basket = _runner.Game.Dex.SellBasket;
@@ -104,7 +110,7 @@ public sealed class SaleBasketView : MonoBehaviour
             LayoutRebuilder.ForceRebuildLayoutImmediate(_content);
         }
 
-        _totalLabel.text = $"카드 {basket.Count}장";
+        _totalLabel.text = $"{basket.Count}/{Game.MaxBasketCards}장";
         _amountLabel.text = MoneyText.Format(_game.SellBasketAmount);
 
         // 합계는 카드값만, 팔 때 더해지는 도감 완성 보너스는 판매 버튼에 표시

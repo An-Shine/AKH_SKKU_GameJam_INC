@@ -4,6 +4,9 @@ using System.Collections.Generic;
 // 보유금과 누적 판매액 및 결제된 팩 예약 관리
 public sealed class Economy
 {
+    // 뜯지 않은 팩을 모두 합친 예약 상한
+    public const int MaxReservations = 5;
+
     private readonly PackPrice[] _packPrices;
     private readonly Queue<int> _reservations = new Queue<int>();
 
@@ -178,8 +181,8 @@ public sealed class Economy
 
     public bool TryBuy(int packIndex)
     {
-        // 미해금과 잔액 부족이면 상태 변경 없이 중단
-        if (!IsUnlocked(packIndex) || Money < _packPrices[packIndex].Price)
+        // 미해금과 잔액 부족 및 가득 찬 예약이면 상태 변경 없이 중단
+        if (!IsUnlocked(packIndex) || Money < _packPrices[packIndex].Price || _reservations.Count >= MaxReservations)
         {
             return false;
         }

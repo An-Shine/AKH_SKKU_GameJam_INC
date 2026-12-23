@@ -39,6 +39,7 @@ public sealed class TableView : MonoBehaviour
     [SerializeField] private RectTransform _dragLayer;
     [SerializeField] private PackOpeningView _packOpening;
     [SerializeField] private CardGlowView _cardGlow;
+    [SerializeField] private HitRevealView _hitReveal;
 
     // 왼쪽 도감과 오른쪽 판매 패널
     [SerializeField] private RectTransform _keepZone;
@@ -83,14 +84,42 @@ public sealed class TableView : MonoBehaviour
     public void TurnUpCard(CardView card)
     {
         // 맨 윗장만 뒤집기
-        if (_movingCard != null || _isDealing || (_packOpening && _packOpening.IsPlaying)
+        if (_movingCard != null || _isDealing || _hitReveal.IsPlaying || (_packOpening && _packOpening.IsPlaying)
             || card != _cards.LastOrDefault())
         {
             return;
         }
 
+        // 히트는 빛을 모았다가 터지는 순간에 뒤집고, 가격을 미리 알리는 안내는 연출이 끝난 뒤 표시
+        if (card.Card.IsHit)
+        {
+            SetHintVisible(false);
+            _hitReveal.Play(card, _game.CardValue(card.Card.Card.Id), () => ShowFront(card), () =>
+            {
+                SetHintVisible(true);
+                FinishTurnUp(card);
+            });
+            return;
+        }
+
+        ShowFront(card);
+        FinishTurnUp(card);
+    }
+
+    // 글자와 배경 칸을 함께 표시하거나 숨기기
+    private void SetHintVisible(bool isVisible)
+    {
+        _flowHint.transform.parent.gameObject.SetActive(isVisible);
+    }
+
+    private void ShowFront(CardView card)
+    {
         card.TurnUp();
         PlayReveal(card.Card);
+    }
+
+    private void FinishTurnUp(CardView card)
+    {
         if (NeedsChoice(card.Card))
         {
             // 플레이어가 도감이나 판매 패널로 옮길 때까지 대기
@@ -125,7 +154,7 @@ public sealed class TableView : MonoBehaviour
     public bool CanDrag(CardView card)
     {
         // 뒤집은 맨 윗장만 허용
-        return !_isDealing && !(_packOpening && _packOpening.IsPlaying)
+        return !_isDealing && !_hitReveal.IsPlaying && !(_packOpening && _packOpening.IsPlaying)
             && card == _cards.LastOrDefault() && card.IsFaceUp && _movingCard == null
             && _runner.Screen == GameScreen.Playing && _game.IsBusy && !_saleBasket.IsPreviewOpen;
     }
@@ -291,7 +320,7 @@ public sealed class TableView : MonoBehaviour
             return;
         }
 
-        if (_movingCard != null)
+        if (_movingCard != null || _hitReveal.IsPlaying)
         {
             return;
         }
@@ -378,6 +407,8 @@ public sealed class TableView : MonoBehaviour
     {
         // 중단된 개봉과 카드더미 정리 연출 종료
         _packOpening?.Cancel();
+        _hitReveal.Cancel();
+        SetHintVisible(true);
         _dealTween?.Kill();
         _dealTween = null;
         _isDealing = false;
@@ -436,6 +467,6 @@ public sealed class TableView : MonoBehaviour
         }
 
         var count = _game.Reservations.Count;
-        _flowHint.text = count == 0 ? "왼쪽에서 팩 구매" : $"팩을 눌러 {(_isPackEnlarged ? "개봉" : "확대")} (예약 {count}개)";
+        _flowHint.text = count == 0 ? "왼쪽에서 팩 구매" : $"팩을 눌러 {(_isPackEnlarged ? "개봉" : "확대")} (예약 {count}/{Economy.MaxReservations})";
     }
 }

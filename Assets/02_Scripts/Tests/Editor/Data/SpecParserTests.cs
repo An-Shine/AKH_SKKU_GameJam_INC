@@ -89,14 +89,14 @@ public class SpecParserTests
     public void Fever_천장은_서버_값을_쓰고_기본값은_10_12_15_15_10이다()
     {
         Assert.That(Parse().Packs.Select(pack => pack.Slots.FeverLimit), Is.EqualTo(new[] { 10, 12, 15, 15, 11 }));
-        Assert.That(Parse(packs: null).Packs.Select(pack => pack.Slots.FeverLimit), Is.EqualTo(new[] { 10, 12, 15, 15, 10 }));
+        Assert.That(Parse(packs: null).Packs.Select(pack => pack.Slots.FeverLimit), Is.EqualTo(new[] { 5, 6, 7, 7, 5 }));
     }
 
     [Test]
     public void Fever_천장_열이_없으면_나머지는_서버_값이고_천장만_기본값이다()
     {
         var spec = Parse(packs: Replace(Packs, @"""fever_limit"":11,", ""));
-        Assert.That((spec.Packs[4].Name, spec.Packs[4].Slots.FeverLimit), Is.EqualTo(("서버 미스틱", 10)));
+        Assert.That((spec.Packs[4].Name, spec.Packs[4].Slots.FeverLimit), Is.EqualTo(("서버 미스틱", 5)));
     }
 
     [Test]
@@ -219,8 +219,8 @@ public class SpecParserTests
         Assert.That(spec.Packs.Select(pack => pack.Name), Is.EqualTo(new[] { "레어 팩", "에픽 팩", "유니크 팩", "레전더리 팩", "미스틱 팩" }));
         Assert.That(new[] { spec.PassiveIncome.IntervalSeconds, spec.PassiveIncome.AmountFor(0), spec.PassiveIncome.AmountFor(30) }, Is.EqualTo(new[] { 10m, 10m, 20m }));
         Assert.That(spec.Grades.Select(grade => grade.Price.Price), Is.EqualTo(new[] { 1m, 2m, 4m, 8m, 2.55m, 7.73m, 12.34m, 21.42m }));
-        Assert.That(spec.Packs.Select(pack => pack.UnlockMultiplier), Is.EqualTo(new decimal?[] { null, 10m, 15m, 25m, 30m }));
-        Assert.That(spec.Settings.SalesEndingMultiplier, Is.EqualTo(50m));
+        Assert.That(spec.Packs.Select(pack => pack.UnlockMultiplier), Is.EqualTo(new decimal?[] { null, 8m, 10m, 12m, 15m }));
+        Assert.That(spec.Settings.SalesEndingMultiplier, Is.EqualTo(20m));
     }
 
     [Test]

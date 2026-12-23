@@ -62,6 +62,15 @@ public sealed class CardView : MonoBehaviour, IPointerClickHandler,
         _gradeTag.gameObject.SetActive(!string.IsNullOrEmpty(_infoText));
     }
 
+    // 가격이 오르는 연출 동안 이름은 그대로 두고 가격만 교체
+    public void ShowPrice(decimal value)
+    {
+        if (!string.IsNullOrEmpty(_infoText))
+        {
+            _infoLabel.text = CardText.NameAndPrice(Card.Card.Id, value);
+        }
+    }
+
     public void OnPointerClick(PointerEventData eventData)
     {
         // 드래그 종료와 우클릭의 뒤집기 입력 제외

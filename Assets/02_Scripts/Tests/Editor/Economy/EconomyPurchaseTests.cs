@@ -71,6 +71,51 @@ public class EconomyPurchaseTests
     }
 
     [Test]
+    public void 예약이_4개면_다섯_번째_구매가_된다()
+    {
+        // 준비: 예약 4개
+        var economy = CreateWithReservations(4);
+        // 실행: 다섯 번째 구매
+        bool bought = economy.TryBuy(0);
+        // 확인: 결제와 예약 5개
+        Assert.That((bought, economy.Money, economy.Reservations.Count), Is.EqualTo((true, 5m, 5)));
+    }
+
+    [Test]
+    public void 예약이_5개면_돈이_있어도_구매할_수_없다()
+    {
+        // 준비: 예약 5개
+        var economy = CreateWithReservations(5);
+        // 실행: 여섯 번째 구매 시도
+        bool bought = economy.TryBuy(0);
+        // 확인: 결제와 예약 없음
+        Assert.That((bought, economy.Money, economy.Reservations.Count), Is.EqualTo((false, 5m, 5)));
+    }
+
+    [Test]
+    public void 가득_찬_예약에서_하나를_출고하면_다시_구매된다()
+    {
+        // 준비: 예약 5개에서 하나 출고
+        var economy = CreateWithReservations(5);
+        economy.TryTakeReservation(out _);
+        // 실행: 구매
+        bool bought = economy.TryBuy(0);
+        // 확인: 다시 예약 5개
+        Assert.That((bought, economy.Money, economy.Reservations.Count), Is.EqualTo((true, 4m, 5)));
+    }
+
+    private static Economy CreateWithReservations(int count)
+    {
+        // $1 팩을 count개 산 $10 판
+        var economy = new Economy(10m, new[] { new PackPrice(1m, null) });
+        for (int i = 0; i < count; i++)
+        {
+            economy.TryBuy(0);
+        }
+        return economy;
+    }
+
+    [Test]
     public void 빈_예약은_false이고_금액이_같다()
     {
         // 준비: 빈 대기열

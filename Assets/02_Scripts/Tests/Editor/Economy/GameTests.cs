@@ -196,6 +196,39 @@ public class GameTests
         Assert.That((processed, game.Money, game.Dex.RegisteredIds.Count, game.NextCardIndex), Is.EqualTo((false, 10m, 0, 0)));
     }
 
+    [TestCase(0, false)]
+    [TestCase(15, false)]
+    [TestCase(16, true)]
+    public void 바구니가_16장부터_자동_판매_대상이다(int count, bool expected)
+    {
+        // 준비: count장이 든 바구니
+        var game = Create();
+        FillBasket(game, count);
+        // 확인: 상한 15장을 넘었는지 여부
+        Assert.That(game.IsBasketOverLimit, Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void 상한을_넘긴_바구니를_정산하면_16장을_모두_팔고_다시_비어_있다()
+    {
+        // 준비: $1 카드 16장
+        var game = Create();
+        FillBasket(game, 16);
+        // 실행: 정산
+        decimal amount = game.Settle();
+        // 확인: 전체 판매와 빈 바구니
+        Assert.That((amount, game.Dex.SellBasket.Count, game.IsBasketOverLimit), Is.EqualTo((16m, 0, false)));
+    }
+
+    private static void FillBasket(Game game, int count)
+    {
+        // 1등급 카드를 바구니에 count장 추가
+        for (int i = 0; i < count; i++)
+        {
+            game.Dex.AddToSellBasket(new OpenedCard(new CardCandidate("A", true), 1, false));
+        }
+    }
+
     [Test]
     public void 예약_없이_개봉은_false이다()
     {

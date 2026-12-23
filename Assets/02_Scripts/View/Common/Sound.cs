@@ -39,5 +39,8 @@ public enum Sound
     GameClear,
 
     // 5번째 카드의 빛 승급
-    GlowUpgrade
+    GlowUpgrade,
+
+    // 히트 카드가 터지기 전 빛 모으기
+    HitCharge
 }

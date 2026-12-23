@@ -183,6 +183,21 @@ public class GameSaveStateTests
     }
 
     [Test]
+    public void 상한이_없던_때의_예약_7개를_복원하면_예약은_남고_구매만_막힌다()
+    {
+        // 준비: 상한 5개를 넘긴 예약 7개
+        var save = CreateGame(startingMoney: 7.00m).ToSave();
+        save.Reservations = Enumerable.Repeat(0, 7).ToList();
+        var restored = Restore(save);
+
+        // 실행: 돈이 충분한 구매 시도
+        bool bought = restored.TryBuy(0);
+
+        // 확인: 예약 유지와 미결제
+        Assert.That((bought, restored.Money, restored.Reservations.Count), Is.EqualTo((false, 7.00m, 7)));
+    }
+
+    [Test]
     public void 예약_3개를_결제하고_0점50이_남았으면_복원한_보유금은_0점50이다()
     {
         // 준비: 7.00에서 6.50을 결제한 판

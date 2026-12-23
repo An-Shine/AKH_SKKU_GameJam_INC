@@ -15,7 +15,7 @@ public static class SpecParser
     private static readonly int[] DexCounts = { 7, 6, 4, 1 };
 
     // 서버 packs 표에 fever_limit 열이 없을 때 쓰는 팩 순서별 Fever 천장
-    private static readonly int[] DefaultFeverLimits = { 10, 12, 15, 15, 10 };
+    private static readonly int[] DefaultFeverLimits = { 5, 6, 7, 7, 5 };
 
     // 서버 grades 표에 열이 없어 빌드 값으로 정하는 시세 배율과 5~8등급 최저가 (2026-12-23 결정)
     private const decimal MarketPriceMultiplier = 5m;

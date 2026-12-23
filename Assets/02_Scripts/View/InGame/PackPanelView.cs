@@ -128,7 +128,7 @@ public sealed class PackPanelView : MonoBehaviour
                 ? "도감 " + DexPercent(game, i) + "%"
                 : "해금 " + MoneyText.Format(price.UnlockCost.GetValueOrDefault());
             _gradeLabels[i].color = isUnlocked ? _dexColor : _unlockColor;
-            _buyButtons[i].interactable = isUnlocked && game.Money >= price.Price;
+            _buyButtons[i].interactable = isUnlocked && game.Money >= price.Price && game.Reservations.Count < Economy.MaxReservations;
             _buyLabels[i].text = isUnlocked ? "구매" : "잠김";
             var sprites = _buyButtons[i].spriteState;
             sprites.disabledSprite = isUnlocked ? _shortMoneySprite : _lockedSprite;
