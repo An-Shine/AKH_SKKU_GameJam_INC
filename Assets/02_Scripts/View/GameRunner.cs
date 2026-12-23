@@ -174,14 +174,15 @@ public sealed class GameRunner : MonoBehaviour
 
         // 정산으로 팩이 해금되면 바로 저장, 아니면 최소 간격 적용
         var unlockedCount = CountUnlocked();
+        var effectSeconds = SaleEffect.FlyEnd + (Game.CompletionBonusRate > 0m ? SaleEffect.BonusHold : 0f);
         var amount = Game.Settle();
         var hasUnlocked = CountUnlocked() > unlockedCount;
-        Finish(amount > 0m, hasUnlocked ? SaveTrigger.PackUnlocked : SaveTrigger.Settled, SaleEffect.FlyEnd + EndingDelaySeconds);
+        Finish(amount > 0m, hasUnlocked ? SaveTrigger.PackUnlocked : SaveTrigger.Settled, effectSeconds + EndingDelaySeconds);
 
         // 해금 소리는 판매 연출의 동전이 모두 도착한 뒤, 엔딩이면 생략
         if (hasUnlocked && Game.CanPlay)
         {
-            SoundPlayer.PlayAfter(SaleEffect.FlyEnd, Sound.PackUnlock);
+            SoundPlayer.PlayAfter(effectSeconds, Sound.PackUnlock);
         }
 
         return amount;

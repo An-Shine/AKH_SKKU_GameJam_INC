@@ -383,8 +383,11 @@ public sealed class Game
 
     public decimal IncomeRemainderSeconds => _economy.IncomeRemainderSeconds;
 
-    // 지금 정산하면 받을 금액
-    public decimal SellBasketAmount => _economy.AmountOf(Dex, _cardValues, _packCards, _completionBonusPerPack);
+    // 바구니에 든 카드값 합계, 도감 완성 보너스 제외
+    public decimal SellBasketAmount => _economy.AmountOf(Dex, _cardValues, _packCards, 0m);
+
+    // 지금 정산하면 카드값에 더할 도감 완성 보너스 비율 (0.2면 +20%)
+    public decimal CompletionBonusRate => _packCards.Count(Dex.IsPackComplete) * _completionBonusPerPack;
 
     public decimal CardValue(string cardId)
     {

@@ -15,6 +15,10 @@ public sealed class SaleEffect
     public const float FlyEnd = FlyStart + FlySeconds + FlyCount * FlyGap;
     public const float Duration = Done + 3f;
 
+    // 도감 완성 보너스가 있을 때 원금에서 멈추는 시간과, 보너스까지 오르는 시간을 더한 길이
+    public const float BonusPause = 0.3f;
+    public const float BonusHold = BonusPause + 0.5f;
+
     private const int Width = 480;
     private const int Height = 270;
     private const int FlyCount = 20;
@@ -54,6 +58,10 @@ public sealed class SaleEffect
     private Color32[] _dots;
     private float _time;
     private float _dueCoins;
+
+    // 터지기 직전에 멈춰 있을 시간과 지금까지 멈춘 시간
+    private float _holdSeconds;
+    private float _heldSeconds;
     private bool _hasBurst;
 
     // 결과 창이 없는 화면에서 터뜨리는지 여부
@@ -69,6 +77,12 @@ public sealed class SaleEffect
     public Texture2D BackTexture { get; }
 
     public Texture2D FrontTexture { get; }
+
+    // 판매 시작부터 흐른 시간에서 터지기 직전에 멈춘 시간 빼기
+    public static float PhaseTime(float time, float holdSeconds)
+    {
+        return time < Done ? time : Mathf.Max(Done, time - holdSeconds);
+    }
 
     // 누적 판매에 도착한 동전 비율
     public static float ArrivedRatio(float time)
@@ -88,12 +102,14 @@ public sealed class SaleEffect
         return Pulse(time - FlyStart - FlySeconds);
     }
 
-    // target: 창 중심에서 누적 판매까지의 도트 거리 (아래가 +y)
-    public void Start(Vector2 target)
+    // target: 창 중심에서 누적 판매까지의 도트 거리 (아래가 +y) / holdSeconds: 터지기 직전에 멈출 시간
+    public void Start(Vector2 target, float holdSeconds)
     {
         // 이전 연출 비우기
         _time = 0f;
         _dueCoins = 0f;
+        _holdSeconds = holdSeconds;
+        _heldSeconds = 0f;
         _hasBurst = false;
         _isBurstOnly = false;
         _coins.Clear();
@@ -122,7 +138,7 @@ public sealed class SaleEffect
     public void StartBurst()
     {
         // 날아갈 동전이 나올 시점을 없애고 터지기 직전으로 이동
-        Start(Vector2.zero);
+        Start(Vector2.zero, 0f);
         for (int i = 0; i < FlyCount; i++)
         {
             _flying[i].StartTime = float.PositiveInfinity;
@@ -135,11 +151,11 @@ public sealed class SaleEffect
         Draw();
     }
 
-    // 정해진 간격으로만 계산하고, 그림이 바뀐 경우에만 텍스처 갱신
+    // time: 멈춘 시간까지 더한 시간, 정해진 간격으로만 계산하고 그림이 바뀐 경우에만 텍스처 갱신
     public void AdvanceTo(float time)
     {
         var isChanged = false;
-        while (_time + Step <= time)
+        while (_time + _heldSeconds + Step <= time)
         {
             Move(Step);
             isChanged = true;
@@ -190,10 +206,20 @@ public sealed class SaleEffect
 
     private void Move(float seconds)
     {
-        _time += seconds;
+        // 보너스가 있으면 터지기 직전에 시간을 멈추고 이미 나온 동전만 움직이기
+        var isHolding = _heldSeconds < _holdSeconds && _time + seconds >= Done;
+        if (isHolding)
+        {
+            _heldSeconds += seconds;
+        }
+        else
+        {
+            _time += seconds;
+        }
 
-        // 금액이 오를수록 더 많은 동전 쏟기
-        if (_time > CountStart && _time < Done + 0.12f)
+        // 금액이 오를수록 더 많은 동전 쏟기, 원금에서 멈춘 동안은 쉬기
+        var isPaused = isHolding && _heldSeconds < BonusPause;
+        if (!isPaused && _time > CountStart && _time < Done + 0.12f)
         {
             _dueCoins += (68f + 148f * Mathf.InverseLerp(CountStart, Done, _time)) * seconds;
             for (; _dueCoins >= 1f; _dueCoins--)

@@ -402,7 +402,7 @@ public class GameTests
     }
 
     [Test]
-    public void 바구니_합계는_팔지_않고_정산할_금액을_알려_준다()
+    public void 바구니_합계와_보너스_비율은_팔지_않고_알려_준다()
     {
         // 준비: 모든 팩을 완성하고 $1.05짜리 중복 카드 한 장이 든 바구니 (보너스 2팩 20%)
         var card = new CardCandidate("A", true);
@@ -416,10 +416,20 @@ public class GameTests
         game.ProcessNext();
         // 실행: 합계 조회 뒤 정산
         decimal amount = game.SellBasketAmount;
+        decimal rate = game.CompletionBonusRate;
         var before = (game.Dex.SellBasket.Count, game.Money, game.TotalSales);
         decimal settled = game.Settle();
-        // 확인: 조회는 상태를 바꾸지 않고 정산액과 같음
-        Assert.That((amount, before, settled), Is.EqualTo((1.26m, (1, 9m, 0m), 1.26m)));
+        // 확인: 조회는 상태를 바꾸지 않고, 합계에 보너스를 더하면 정산액
+        Assert.That((amount, rate, before, settled), Is.EqualTo((1.05m, 0.2m, (1, 9m, 0m), 1.26m)));
+    }
+
+    [Test]
+    public void 완성한_팩이_없으면_보너스_비율은_0이다()
+    {
+        // 준비: 새 게임
+        var game = Create();
+        // 실행과 확인: 완성한 팩 없음
+        Assert.That(game.CompletionBonusRate, Is.EqualTo(0m));
     }
 
     [Test]

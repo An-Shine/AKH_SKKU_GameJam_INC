@@ -2,7 +2,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-// 정산한 카드 장수와 금액을 세며 동전과 금종이를 터뜨리고, 동전이 누적 판매로 날아가는 결과 표시
+// 정산한 카드 장수와 금액을 세고 도감 완성 보너스를 더해 동전과 금종이를 터뜨리고, 동전이 누적 판매로 날아가는 결과 표시
 public sealed class SaleResultView : MonoBehaviour
 {
     // 화면이 잠시 멈춰도 연출을 건너뛰지 않게 한 프레임 시간 제한
@@ -31,13 +31,21 @@ public sealed class SaleResultView : MonoBehaviour
     [SerializeField] private HudView _hud;
 
     private SaleEffect _effect;
+    private Color _countColor;
+    private string _countText;
+    private string _bonusText;
+    private decimal _baseAmount;
     private decimal _amount;
+
+    // 판매 시작부터 흐른 시간과 보너스 때문에 길어진 시간
     private float _time;
+    private float _hold;
     private bool _isPlaying;
 
     private void Awake()
     {
         // 첫 판매 전에는 결과와 연출 숨기기
+        _countColor = _countLabel.color;
         SetVisible(false);
     }
 
@@ -51,7 +59,7 @@ public sealed class SaleResultView : MonoBehaviour
 
         var previous = _time;
         _time += Mathf.Min(Time.unscaledDeltaTime, MaxFrameSeconds);
-        if (_time >= SaleEffect.Duration)
+        if (_time >= SaleEffect.Duration + _hold)
         {
             Hide();
             return;
@@ -62,7 +70,8 @@ public sealed class SaleResultView : MonoBehaviour
         RefreshPanel();
 
         // 이미 받은 돈을 동전이 닿은 만큼만 표시
-        _hud.ShowIncome(_amount * (1m - (decimal)SaleEffect.ArrivedRatio(_time)), SaleEffect.ArrivePulse(_time));
+        var phase = SaleEffect.PhaseTime(_time, _hold);
+        _hud.ShowIncome(_amount * (1m - (decimal)SaleEffect.ArrivedRatio(phase)), SaleEffect.ArrivePulse(phase));
     }
 
     private void OnDisable()
@@ -76,7 +85,8 @@ public sealed class SaleResultView : MonoBehaviour
         _effect?.Release();
     }
 
-    public void Show(int cardCount, decimal amount)
+    // baseAmount: 카드값 합계 / bonusRate: 도감 완성 보너스 비율 / amount: 보너스를 더한 실제 수입
+    public void Show(int cardCount, decimal baseAmount, decimal bonusRate, decimal amount)
     {
         // 판매가 없거나 실제 수입이 없는 호출 차단
         if (cardCount <= 0 || amount <= 0m)
@@ -93,10 +103,13 @@ public sealed class SaleResultView : MonoBehaviour
             _frontLayer.texture = _effect.FrontTexture;
         }
 
+        _baseAmount = baseAmount;
         _amount = amount;
         _time = 0f;
-        _countLabel.text = $"총 {cardCount}장 판매";
-        _effect.Start(HudTarget());
+        _hold = bonusRate > 0m ? SaleEffect.BonusHold : 0f;
+        _countText = $"총 {cardCount}장 판매";
+        _bonusText = "도감 완성 보너스 " + MoneyText.FormatBonus(bonusRate);
+        _effect.Start(HudTarget(), _hold);
         _isPlaying = true;
         SetVisible(true);
         RefreshPanel();
@@ -122,12 +135,19 @@ public sealed class SaleResultView : MonoBehaviour
     private void PlaySounds(float previous)
     {
         // 이번 프레임에 지나친 금액 오름과 확정 시점
-        if (previous < SaleEffect.CountStart && _time >= SaleEffect.CountStart)
+        bool Passed(float time) => previous < time && _time >= time;
+        if (Passed(SaleEffect.CountStart) || (_hold > 0f && Passed(SaleEffect.Done + SaleEffect.BonusPause)))
         {
             SoundPlayer.Play(Sound.SaleCount);
         }
 
-        if (previous < SaleEffect.Done && _time >= SaleEffect.Done)
+        // 보너스가 있으면 원금에서는 동전 소리만 내고 확정 소리는 마지막에
+        if (_hold > 0f && Passed(SaleEffect.Done))
+        {
+            SoundPlayer.Play(Sound.Coin);
+        }
+
+        if (Passed(SaleEffect.Done + _hold))
         {
             SoundPlayer.Play(Sound.SaleDone);
         }
@@ -139,9 +159,9 @@ public sealed class SaleResultView : MonoBehaviour
         }
     }
 
-    private static int CoinStep(float time)
+    private int CoinStep(float time)
     {
-        return Mathf.FloorToInt(SaleEffect.ArrivedRatio(time) * CoinSoundCount);
+        return Mathf.FloorToInt(SaleEffect.ArrivedRatio(SaleEffect.PhaseTime(time, _hold)) * CoinSoundCount);
     }
 
     private void SetVisible(bool isVisible)
@@ -164,27 +184,48 @@ public sealed class SaleResultView : MonoBehaviour
 
     private void RefreshPanel()
     {
-        // 확정 전에는 초록 창에서 금액이 오르고, 확정되면 금색 창으로 전환
-        var sinceDone = _time - SaleEffect.Done;
+        // 확정 전에는 초록 창에서 원금, 도감 완성 보너스 순서로 오르고, 확정되면 금색 창으로 전환
+        var phase = SaleEffect.PhaseTime(_time, _hold);
+        var sinceBase = _time - SaleEffect.Done;
+        var sinceBonus = sinceBase - SaleEffect.BonusPause;
+        var sinceDone = sinceBase - _hold;
         var isDone = sinceDone >= 0f;
+        var isBonus = _hold > 0f && sinceBonus >= 0f;
         var ratio = Mathf.InverseLerp(SaleEffect.CountStart, SaleEffect.Done, _time);
+        var bonusRatio = Mathf.InverseLerp(SaleEffect.BonusPause, SaleEffect.BonusHold, sinceBase);
+        var counted = _baseAmount * (decimal)ratio + (_amount - _baseAmount) * (decimal)bonusRatio;
         _titleLabel.text = isDone ? "판매 완료" : "판매 중";
-        _amountLabel.text = MoneyText.Format(isDone ? _amount : _amount * (decimal)ratio);
+        _amountLabel.text = MoneyText.Format(isDone ? _amount : counted);
         _panelImage.sprite = isDone ? _goldPanel : _normalPanel;
-        _amountLabel.color = isDone ? _goldColor : _normalColor;
-        _flash.enabled = isDone && sinceDone < 0.07f;
+        _amountLabel.color = isDone || isBonus ? _goldColor : _normalColor;
+        _flash.enabled = (isDone && sinceDone < 0.07f) || (sinceBase >= 0f && sinceBase < 0.07f);
 
-        // 나타날 때 커지고, 확정 순간 튀어 오르고, 동전이 나갈 때마다 살짝 커지기
+        // 보너스가 시작되면 장수 자리에 보너스를 튀어나오게 표시
+        _countLabel.text = isBonus ? _bonusText : _countText;
+        _countLabel.color = isBonus ? _goldColor : _countColor;
+        _countLabel.transform.localScale = Vector3.one * (isBonus ? Bounce(0.25f, sinceBonus, 0.22f) : 1f);
+
+        // 나타날 때 커지고, 원금에서 작게 확정 순간 크게 튀어 오르고, 동전이 나갈 때마다 살짝 커지기
         var scale = 1f - Mathf.Pow(1f - Mathf.Clamp01(_time / 0.16f), 3f);
         if (isDone)
         {
-            scale = 1f + 0.24f * Mathf.Pow(1f - Mathf.Clamp01(sinceDone / 0.32f), 2f);
+            scale = Bounce(0.24f, sinceDone, 0.32f);
+        }
+        else if (sinceBase >= 0f)
+        {
+            scale = Bounce(0.12f, sinceBase, 0.24f);
         }
 
-        scale *= 1f + 0.035f * SaleEffect.DepartPulse(_time);
+        scale *= 1f + 0.035f * SaleEffect.DepartPulse(phase);
         _panel.transform.localScale = new Vector3(scale, scale, 1f);
 
         // 동전이 모두 나간 뒤 흐려지기
-        _panelGroup.alpha = 1f - Mathf.Clamp01((_time - SaleEffect.PanelOut) / 0.18f);
+        _panelGroup.alpha = 1f - Mathf.Clamp01((phase - SaleEffect.PanelOut) / 0.18f);
+    }
+
+    private static float Bounce(float size, float time, float seconds)
+    {
+        // 커진 상태에서 원래 크기로 빠르게 돌아오기
+        return 1f + size * Mathf.Pow(1f - Mathf.Clamp01(time / seconds), 2f);
     }
 }

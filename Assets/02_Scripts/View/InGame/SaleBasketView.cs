@@ -14,6 +14,7 @@ public sealed class SaleBasketView : MonoBehaviour
     [SerializeField] private Button _sellTab;
     [SerializeField] private Button _insightTab;
     [SerializeField] private Button _sellButton;
+    [SerializeField] private TMP_Text _sellButtonLabel;
     [SerializeField] private TMP_Text _totalLabel;
     [SerializeField] private TMP_Text _amountLabel;
 
@@ -105,6 +106,11 @@ public sealed class SaleBasketView : MonoBehaviour
 
         _totalLabel.text = $"카드 {basket.Count}장";
         _amountLabel.text = MoneyText.Format(_game.SellBasketAmount);
+
+        // 합계는 카드값만, 팔 때 더해지는 도감 완성 보너스는 판매 버튼에 표시
+        var bonusRate = _game.CompletionBonusRate;
+        _sellButtonLabel.text = "판매" + (bonusRate > 0m
+            ? $" <color=#{ColorUtility.ToHtmlStringRGB(_amountLabel.color)}>{MoneyText.FormatBonus(bonusRate)}</color>" : "");
         _emptyHint.SetActive(basket.Count == 0);
         _sellButton.interactable = basket.Count > 0;
     }
@@ -199,7 +205,7 @@ public sealed class SaleBasketView : MonoBehaviour
 
     private void SellAll()
     {
-        // 정산으로 비워지기 전 실제 판매 장수 보관
+        // 정산으로 비워지기 전 실제 판매 장수와 카드값, 보너스 보관
         if (_runner.Screen != GameScreen.Playing || _runner.Game == null)
         {
             return;
@@ -210,11 +216,13 @@ public sealed class SaleBasketView : MonoBehaviour
             return;
         }
 
-        // 보너스를 포함한 실제 지급액으로 결과 표시, 엔딩 화면에서는 생략
+        // 카드값과 보너스, 실제 지급액으로 결과 표시, 엔딩 화면에서는 생략
+        decimal baseAmount = _runner.Game.SellBasketAmount;
+        decimal bonusRate = _runner.Game.CompletionBonusRate;
         decimal amount = _runner.Settle();
         if (amount > 0m && _runner.Screen == GameScreen.Playing)
         {
-            _saleResult.Show(cardCount, amount);
+            _saleResult.Show(cardCount, baseAmount, bonusRate, amount);
         }
     }
 }
