@@ -36,5 +36,8 @@ public enum Sound
     DexOpen,
     PackComplete,
     PackUnlock,
-    GameClear
+    GameClear,
+
+    // 5번째 카드의 빛 승급
+    GlowUpgrade
 }

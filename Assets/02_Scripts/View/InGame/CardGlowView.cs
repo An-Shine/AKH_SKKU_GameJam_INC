@@ -82,7 +82,7 @@ public sealed class CardGlowView : MonoBehaviour
     {
         // 히트 등급 색으로 바꾸며 알리는 소리
         SetGrade(grade);
-        SoundPlayer.Play(Sound.PackUnlock);
+        SoundPlayer.Play(Sound.GlowUpgrade);
     }
 
     private void StartPulse(bool isHit)
