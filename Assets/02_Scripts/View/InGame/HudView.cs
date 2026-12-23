@@ -7,6 +7,9 @@ using UnityEngine.UI;
 // 보유금과 누적 판매액, 판매 목표까지의 막대, 안내 문구와 로그아웃 버튼
 public sealed class HudView : MonoBehaviour
 {
+    // 도트 한 개의 화면 크기
+    private const float DotSize = 4f;
+
     [SerializeField] private GameRunner _runner;
     [SerializeField] private TMP_Text _moneyLabel;
     [SerializeField] private TMP_Text _salesLabel;
@@ -79,11 +82,11 @@ public sealed class HudView : MonoBehaviour
         var sales = Math.Max(0m, _runner.Game.TotalSales - _pendingIncome);
         _salesLabel.text = MoneyText.Format(sales);
 
-        // 목표는 센트를 올려 표시하고, 막대는 채운 칸만큼 늘리기
+        // 목표는 센트를 올려 표시하고, 막대는 달성 비율만큼 도트 단위로 올려 첫 판매부터 보이게 늘리기
         var goal = _runner.Game.SalesEndingAmount;
         _goalLabel.text = "목표 $" + Math.Ceiling(goal).ToString("N0", CultureInfo.InvariantCulture);
-        var cellCount = Mathf.FloorToInt(Mathf.Clamp01((float)(sales / goal)) * _goalCellCount);
-        _goalFill.sizeDelta = new Vector2(cellCount * _goalCellWidth, _goalFill.sizeDelta.y);
+        var fillWidth = Mathf.Clamp01((float)(sales / goal)) * _goalCellCount * _goalCellWidth;
+        _goalFill.sizeDelta = new Vector2(Mathf.Ceil(fillWidth / DotSize) * DotSize, _goalFill.sizeDelta.y);
 
         // 저장 실패나 로그아웃 실패 안내
         _noticeLabel.text = _runner.Message ?? (_runner.IsSaveFailed ? "저장 실패" : "");
