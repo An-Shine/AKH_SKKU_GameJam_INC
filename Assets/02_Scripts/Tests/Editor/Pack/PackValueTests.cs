@@ -190,7 +190,7 @@ public class PackValueTests
     }
 
     [Test]
-    public void fixedGrades가_null이면_ArgumentNullException이다()
+    public void frontGrades가_null이면_ArgumentNullException이다()
     {
         // 준비: 없음
 
@@ -202,19 +202,39 @@ public class PackValueTests
     public void baseHitChance가_음수_0_01이면_ArgumentOutOfRangeException이다()
     {
         // 준비: 고정 슬롯 등급
-        var fixedGrades = new[] { 1, 1, 1, 2 };
+        var frontGrades = new[] { 1, 1, 1, 2 };
 
         // 실행과 확인: 확률 -0.01이면 ArgumentOutOfRangeException
-        Assert.Throws<ArgumentOutOfRangeException>(() => new PackSlots(fixedGrades, 3, 5, -0.01m));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new PackSlots(frontGrades, 3, 5, -0.01m));
     }
 
     [Test]
     public void baseHitChance가_1_01이면_ArgumentOutOfRangeException이다()
     {
         // 준비: 고정 슬롯 등급
-        var fixedGrades = new[] { 1, 1, 1, 2 };
+        var frontGrades = new[] { 1, 1, 1, 2 };
 
         // 실행과 확인: 확률 1.01이면 ArgumentOutOfRangeException
-        Assert.Throws<ArgumentOutOfRangeException>(() => new PackSlots(fixedGrades, 3, 5, 1.01m));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new PackSlots(frontGrades, 3, 5, 1.01m));
+    }
+
+    [Test]
+    public void 앞_네_장의_기대값은_등급_표_평균의_네_배다()
+    {
+        // 준비: 1등급 6칸, 2등급 3칸, 3등급 1칸과 히트 없는 5번째
+        var slots = new PackSlots(new[] { 1, 1, 1, 1, 1, 1, 2, 2, 2, 3 }, 3, 5, 0m);
+        var prices = CreateRarePrices();
+
+        // 실행: 기대값 (0.06 + 0.06 + 0.04) × 4 + 0.40
+        var value = PackValue.Expected(slots, CreateCards(prices), CreatePrices(prices));
+
+        // 확인: 1.04
+        Assert.That(value, Is.EqualTo(1.04m));
+    }
+
+    [Test]
+    public void 앞_네_장의_등급_표가_비면_ArgumentException이다()
+    {
+        Assert.Throws<ArgumentException>(() => new PackSlots(new int[0], 3, 5, 0.03m));
     }
 }

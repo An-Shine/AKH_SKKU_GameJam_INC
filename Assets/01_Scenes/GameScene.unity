@@ -12019,8 +12019,8 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\uD314 \uCE74\uB4DC\uAC00 \uC5C6\uC5B4\uC694\n\uC774\uBBF8 \uBAA8\uC740
-    \uCE74\uB4DC\uAC00\n\uC5EC\uAE30\uC5D0 \uC313\uC5EC\uC694"
+  m_text: "\uD314 \uCE74\uB4DC\uAC00 \uC5C6\uC5B4\uC694\n\uCE74\uB4DC\uB97C \uC5EC\uAE30\uB85C\n\uB04C\uC5B4\uB2E4
+    \uB193\uC73C\uC138\uC694"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: f572c36c8eaf4f14b984f9ed2b198ab0, type: 2}
   m_sharedMaterial: {fileID: 4343499165289914555, guid: f572c36c8eaf4f14b984f9ed2b198ab0, type: 2}
@@ -20703,7 +20703,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\uB3C4\uAC10\uC5D0 \uBCF4\uAD00"
+  m_text: "\uB3C4\uAC10\uC5D0 \uB4F1\uB85D"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: f572c36c8eaf4f14b984f9ed2b198ab0, type: 2}
   m_sharedMaterial: {fileID: 4343499165289914555, guid: f572c36c8eaf4f14b984f9ed2b198ab0, type: 2}
@@ -20915,7 +20915,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\uB3C4\uAC10"
+  m_text: "\uD655\uB960"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: f572c36c8eaf4f14b984f9ed2b198ab0, type: 2}
   m_sharedMaterial: {fileID: 4343499165289914555, guid: f572c36c8eaf4f14b984f9ed2b198ab0, type: 2}
@@ -21128,7 +21128,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\uD3C9\uC18C"
+  m_text: "\uD655\uC815"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: f572c36c8eaf4f14b984f9ed2b198ab0, type: 2}
   m_sharedMaterial: {fileID: 4343499165289914555, guid: f572c36c8eaf4f14b984f9ed2b198ab0, type: 2}
@@ -22637,7 +22637,7 @@ MonoBehaviour:
   - {fileID: 428860472}
   - {fileID: 1490006099}
   - {fileID: 1600779982}
-  _rowCounts:
+  _rowChances:
   - {fileID: 280231148}
   - {fileID: 1294497247}
   - {fileID: 1430822121}
@@ -22683,8 +22683,7 @@ MonoBehaviour:
   - {r: 0.9411765, g: 0.4392157, b: 0.10980392, a: 1}
   - {r: 0.91764706, g: 0.68235296, b: 0.10980392, a: 1}
   - {r: 0.7529412, g: 0.4862745, b: 1, a: 1}
-  _countColor: {r: 0.23, g: 0.11, b: 0.14, a: 1}
-  _completeColor: {r: 0.18, g: 0.48, b: 0.29, a: 1}
+  _darkColor: {r: 0.23, g: 0.11, b: 0.14, a: 1}
 --- !u!1 &1948933496
 GameObject:
   m_ObjectHideFlags: 0

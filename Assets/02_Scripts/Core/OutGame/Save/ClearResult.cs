@@ -9,14 +9,15 @@ public sealed class ClearResult
         // 저장 데이터에 이미 있는 값 옮기기
         BestCard = save.BestCard;
         TotalSales = save.TotalSales;
-        IsSalesEnding = save.SalesEndingAchieved;
 
-        // 여러 팩에 들어간 카드는 한 번만 세고, 모든 카드를 등록한 팩만 완성으로 세기
+        // 등급마다 정한 칸을 모두 채운 팩만 완성으로 세기, 칸 수가 없던 세이브는 수록 카드 전부
         var registeredIds = new HashSet<string>(save.RegisteredIds);
-        var packIds = save.Packs.Select(pack => pack.CardsByGrade.Values.SelectMany(cards => cards).Select(card => card.Id).ToArray()).ToArray();
+        var slots = save.Packs.Select(pack => pack.CardsByGrade.Select(pair => (
+            Total: pack.DexCountByGrade == null ? pair.Value.Count : pack.DexCountByGrade.TryGetValue(pair.Key, out int count) ? count : 0,
+            Registered: pair.Value.Count(card => registeredIds.Contains(card.Id)))).ToArray()).ToArray();
         RegisteredCount = registeredIds.Count;
-        CardCount = packIds.SelectMany(ids => ids).Distinct().Count();
-        CompletedPackCount = packIds.Count(ids => ids.All(registeredIds.Contains));
+        CardCount = slots.SelectMany(grades => grades).Sum(grade => grade.Total);
+        CompletedPackCount = slots.Count(grades => grades.All(grade => grade.Registered >= grade.Total));
     }
 
     // 없으면 null
@@ -24,11 +25,9 @@ public sealed class ClearResult
 
     public decimal TotalSales { get; }
 
-    // 판매 목표를 채웠으면 true, 도감만 완성했으면 false
-    public bool IsSalesEnding { get; }
-
     public int RegisteredCount { get; }
 
+    // 모든 팩의 도감 칸 수
     public int CardCount { get; }
 
     public int CompletedPackCount { get; }

@@ -7,18 +7,11 @@ public sealed class GameProgress
     private readonly decimal _salesEndingAmount;
 
     public bool SalesEndingAchieved { get; private set; }
-    public bool DexEndingAchieved { get; private set; }
     public bool HasCleared { get; private set; }
     public GameMode Mode { get; private set; } = GameMode.Playing;
     public bool CanPlay => Mode == GameMode.Playing;
 
-    public bool Evaluate(decimal totalSales, bool dexComplete)
-    {
-        // 기존 시그니처는 유휴 시점의 평가로 연결
-        return Evaluate(totalSales, dexComplete, true);
-    }
-
-    public bool Evaluate(decimal totalSales, bool dexComplete, bool isIdle)
+    public bool Evaluate(decimal totalSales, bool isIdle = true)
     {
         // 상태 변경 전에 판매액 범위와 진행 가능 상태 검사
         if (totalSales < 0m)
@@ -30,10 +23,9 @@ public sealed class GameProgress
             return false;
         }
 
-        // 두 엔딩 달성 여부를 되돌리지 않고 누적
+        // 판매 목표를 넘은 기록을 되돌리지 않고, 처리 중인 팩이 끝났을 때만 클리어
         SalesEndingAchieved |= totalSales >= _salesEndingAmount;
-        DexEndingAchieved |= dexComplete;
-        if (isIdle && !HasCleared && (SalesEndingAchieved || DexEndingAchieved))
+        if (isIdle && !HasCleared && SalesEndingAchieved)
         {
             HasCleared = true;
             Mode = GameMode.Ended;
@@ -55,11 +47,10 @@ public sealed class GameProgress
     }
 
     // 저장된 엔딩 달성 기록 되돌리기 (클리어 판정 없음)
-    internal void Restore(bool salesEndingAchieved, bool dexEndingAchieved)
+    internal void Restore(bool salesEndingAchieved)
     {
         // 달성 기록만 반영하고 클리어는 다음 유휴 평가에 맡김
         SalesEndingAchieved = salesEndingAchieved;
-        DexEndingAchieved = dexEndingAchieved;
     }
 
     public bool IsAutoProcessUnlocked(decimal totalSales)

@@ -37,19 +37,18 @@ public class GameFeverTests
         // 0번과 2번은 일반 팩, 1번은 튜토리얼 히트 팩
         var packs = new[] { CreatePack(feverLimit, null), CreatePack(feverLimit, 0m), CreatePack(feverLimit, 0m) };
         var values = new Dictionary<string, decimal> { ["A"] = 1m, ["H1"] = 10m, ["H2"] = 10m };
-        return new Game(packs, values, 1000m, 0.5m, 0.1m, 0.01m, 1, random, 100000m, 2);
+        return new Game(packs, values, 1000m, 0.5m, 0.1m, 1, random, 100000m, 2);
     }
 
-    private static OpenedCard Open(Game game, int packIndex = 0, bool keep = false)
+    private static OpenedCard Open(Game game, int packIndex = 0, bool register = true)
     {
         // 팩 하나를 사서 끝까지 처리하고 5번째 카드 반환
         game.TryBuy(packIndex);
         game.TryStartNextPack();
         for (int i = 0; i < 5; i++)
         {
-            game.TryProcessNextCard();
+            game.TryProcessNextCard(register && game.CanRegisterNextCard);
         }
-        game.TryResolveHit(keep);
         return game.ActiveCards[4];
     }
 
@@ -87,12 +86,12 @@ public class GameFeverTests
         game.TryStartNextPack();
         for (int i = 0; i < 4; i++)
         {
-            game.TryProcessNextCard();
+            game.ProcessNext();
         }
 
         // 실행: 마지막 카드 처리
         int before = game.FeverCount(0);
-        game.TryProcessNextCard();
+        game.ProcessNext();
 
         // 확인: 처리한 뒤에만 1
         Assert.That((before, game.FeverCount(0)), Is.EqualTo((0, 1)));
@@ -129,13 +128,13 @@ public class GameFeverTests
 
     [TestCase(true)]
     [TestCase(false)]
-    public void 자연_히트도_보관과_판매에_관계없이_0으로_돌린다(bool keep)
+    public void 자연_히트도_등록과_판매에_관계없이_0으로_돌린다(bool register)
     {
         var random = new FakeRandom();
         var game = Create(random);
         OpenMany(game, 2);
         random.HitRoll = 0;
-        Open(game, 0, keep);
+        Open(game, 0, register);
         Assert.That(game.FeverCount(0), Is.EqualTo(0));
     }
 
@@ -165,7 +164,7 @@ public class GameFeverTests
             hits.Add(game.ActiveCards[4].IsHit);
             for (int card = 0; card < 5; card++)
             {
-                game.TryProcessNextCard();
+                game.ProcessNext();
             }
         }
 

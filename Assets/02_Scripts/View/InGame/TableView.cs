@@ -45,7 +45,7 @@ public sealed class TableView : MonoBehaviour
     [SerializeField] private RectTransform _sellZone;
     [SerializeField] private SaleBasketView _saleBasket;
 
-    // 히트 카드를 놓을 도감과 판매 패널의 테두리와 이름표
+    // 카드를 놓을 도감과 판매 패널의 테두리와 이름표
     [SerializeField] private GameObject[] _hitGuides;
 
     // 남은 카드, 마지막이 맨 윗장
@@ -91,28 +91,32 @@ public sealed class TableView : MonoBehaviour
 
         card.TurnUp();
         PlayReveal(card.Card);
-        if (card.Card.IsHit)
+        if (NeedsChoice(card.Card))
         {
-            // 히트는 바로 도감에 등록하고 보관과 판매 선택 대기
-            _runner.TryProcessNextCard();
+            // 플레이어가 도감이나 판매 패널로 옮길 때까지 대기
             RefreshHint();
             return;
         }
 
-        // 일반 카드는 잠시 보여 준 뒤 신규면 도감, 중복이면 바구니로 이동
-        var isNew = !_game.Dex.IsRegistered(card.Card.Card.Id);
-        var zone = isNew ? _keepZone : _sellZone;
-        var bonus = _game.CardValue(card.Card.Card.Id) * _runner.Spec.Settings.RegistrationBonusRate;
-        _flowHint.text = isNew ? "신규! 도감에 등록 +" + MoneyText.Format(bonus) : "중복 카드는 판매 바구니로";
+        // 등록할 수 없는 낮은 등급 카드는 잠시 보여 준 뒤 바구니로 이동
+        _flowHint.text = _game.Dex.IsRegistered(card.Card.Card.Id)
+            ? "이미 모은 카드는 판매 바구니로"
+            : "이 등급은 다 모아서 판매 바구니로";
         _movingCard = card;
         card.SetInputEnabled(false);
         DOTween.Sequence()
             .AppendInterval(ReadSeconds)
-            .AppendCallback(() => StartMove(card, isNew))
-            .Append(card.transform.DOMove(zone.TransformPoint(zone.rect.center), MoveSeconds).SetEase(Ease.InQuad))
+            .AppendCallback(() => StartMove(card))
+            .Append(card.transform.DOMove(_sellZone.TransformPoint(_sellZone.rect.center), MoveSeconds).SetEase(Ease.InQuad))
             .Join(card.transform.DOScale(0.4f, MoveSeconds))
-            .OnComplete(() => FinishMove(isNew))
+            .OnComplete(FinishMove)
             .SetLink(card.gameObject);
+    }
+
+    private bool NeedsChoice(OpenedCard card)
+    {
+        // 등록할 수 있거나 가격을 보고 팔 만큼 높은 등급이면 직접 옮기기
+        return _game.CanRegisterNextCard || card.Grade >= _runner.Spec.Settings.PriceDisplayMinGrade;
     }
 
     // 확대한 팩을 뜯는 순간부터 마지막 카드가 자리로 옮겨질 때까지
@@ -120,24 +124,24 @@ public sealed class TableView : MonoBehaviour
 
     public bool CanDrag(CardView card)
     {
-        // 선택을 기다리는 히트 카드만 허용
+        // 뒤집은 맨 윗장만 허용
         return !_isDealing && !(_packOpening && _packOpening.IsPlaying)
             && card == _cards.LastOrDefault() && card.IsFaceUp && _movingCard == null
-            && _runner.Screen == GameScreen.Playing && _game.Dex.PendingHit.HasValue && !_saleBasket.IsPreviewOpen;
+            && _runner.Screen == GameScreen.Playing && _game.IsBusy && !_saleBasket.IsPreviewOpen;
     }
 
-    public bool TryDropHit(CardView card, Vector2 screenPosition)
+    public bool TryDrop(CardView card, Vector2 screenPosition)
     {
-        // 왼쪽 도감이면 보관, 오른쪽 판매 패널이면 판매, 그 밖이면 거부
-        var keep = RectTransformUtility.RectangleContainsScreenPoint(_keepZone, screenPosition, null);
-        if (!CanDrag(card) || (!keep && !RectTransformUtility.RectangleContainsScreenPoint(_sellZone, screenPosition, null)))
+        // 왼쪽 도감이면 등록, 오른쪽 판매 패널이면 판매, 그 밖이거나 등록할 수 없으면 거부
+        var register = RectTransformUtility.RectangleContainsScreenPoint(_keepZone, screenPosition, null);
+        if (!CanDrag(card) || (register && !_game.CanRegisterNextCard) || (!register && !RectTransformUtility.RectangleContainsScreenPoint(_sellZone, screenPosition, null)))
         {
             return false;
         }
 
         RemoveTop();
-        SoundPlayer.Play(keep ? Sound.HitKeep : Sound.Coin);
-        _runner.TryResolveHit(keep);
+        SoundPlayer.Play(card.Card.IsHit ? (register ? Sound.HitKeep : Sound.Coin) : register ? Sound.DexRegister : Sound.BasketDrop);
+        _runner.TryProcessNextCard(register);
         Refresh();
         return true;
     }
@@ -157,28 +161,19 @@ public sealed class TableView : MonoBehaviour
         }
     }
 
-    private void StartMove(CardView card, bool isNew)
+    private void StartMove(CardView card)
     {
-        // 다른 화면 요소 위로 올리고, 바구니로 갈 때는 날아가는 소리
+        // 다른 화면 요소 위로 올리고 바구니로 날아가는 소리
         card.transform.SetParent(_dragLayer, true);
-        if (!isNew)
-        {
-            SoundPlayer.Play(Sound.BasketDrop);
-        }
+        SoundPlayer.Play(Sound.BasketDrop);
     }
 
-    private void FinishMove(bool isNew)
+    private void FinishMove()
     {
-        // 신규 카드는 도감 칸에 꽂히는 소리
-        if (isNew)
-        {
-            SoundPlayer.Play(Sound.DexRegister);
-        }
-
         // 도착한 카드를 치운 뒤 분류를 확정하고 다음 카드 준비
         _movingCard = null;
         RemoveTop();
-        if (!_runner.TryProcessNextCard())
+        if (!_runner.TryProcessNextCard(false))
         {
             // 로그아웃 등으로 분류하지 못했으면 다음 갱신 때 Game 상태대로 다시 놓기
             Clear();
@@ -327,10 +322,8 @@ public sealed class TableView : MonoBehaviour
 
     private void DealCards()
     {
-        // 히트 선택 대기 중이면 이미 뒤집은 히트 카드부터, 아니면 다음 카드부터 맨 위에 놓기
-        var isHitPending = _game.Dex.PendingHit.HasValue;
-        var first = isHitPending ? _game.NextCardIndex - 1 : _game.NextCardIndex;
-        for (int i = _game.ActiveCards.Count - 1; i >= first; i--)
+        // 다음에 분류할 카드가 맨 위에 오게 놓기
+        for (int i = _game.ActiveCards.Count - 1; i >= _game.NextCardIndex; i--)
         {
             var opened = _game.ActiveCards[i];
             var card = Instantiate(_cardTemplate, _cardStack);
@@ -342,11 +335,6 @@ public sealed class TableView : MonoBehaviour
         }
 
         LayoutCards();
-
-        if (isHitPending)
-        {
-            _cards[_cards.Count - 1].TurnUp();
-        }
     }
 
     private void ShowGlow(bool isInstant)
@@ -404,23 +392,36 @@ public sealed class TableView : MonoBehaviour
         _movingCard = null;
         _isPackEnlarged = false;
         _packButton.gameObject.SetActive(false);
-        SetHitGuides(false);
+        SetGuides(false, false);
     }
 
-    private void SetHitGuides(bool isVisible)
+    private void SetGuides(bool canRegister, bool canSell)
     {
-        // 히트 카드를 어디에 놓을지 표시
+        // 카드를 놓을 수 있는 쪽만 표시
         foreach (var guide in _hitGuides)
         {
-            guide.SetActive(isVisible);
+            guide.SetActive(guide.transform.IsChildOf(_keepZone) ? canRegister : canSell);
         }
+    }
+
+    private string ChoiceHint(OpenedCard card)
+    {
+        // 등록하면 받는 보너스와 팔 때의 값, 등록할 수 없으면 그 이유
+        if (_game.CanRegisterNextCard)
+        {
+            var value = _game.CardValue(card.Card.Id);
+            return $"도감에 등록 +{MoneyText.Format(value * _runner.Spec.Settings.RegistrationBonusRate)} / 판매 {MoneyText.Format(value)}";
+        }
+
+        return _game.Dex.IsRegistered(card.Card.Id) ? "이미 모은 카드, 오른쪽에 놓아 판매" : "이 등급은 다 모음, 오른쪽에 놓아 판매";
     }
 
     private void RefreshHint()
     {
         // 지금 할 수 있는 동작 안내
-        var isHitPending = _runner.Screen == GameScreen.Playing && _cards.Count > 0 && _game.Dex.PendingHit.HasValue;
-        SetHitGuides(isHitPending);
+        var top = _runner.Screen == GameScreen.Playing ? _cards.LastOrDefault() : null;
+        var isChoosing = top != null && top.IsFaceUp && _movingCard == null;
+        SetGuides(isChoosing && _game.CanRegisterNextCard, isChoosing);
         if (_runner.Screen != GameScreen.Playing)
         {
             return;
@@ -428,8 +429,8 @@ public sealed class TableView : MonoBehaviour
 
         if (_cards.Count > 0)
         {
-            _flowHint.text = isHitPending
-                ? $"보관하면 {_runner.Spec.Packs[_game.ActivePackIndex.Value].Name}의 히트 확률이 올라요"
+            _flowHint.text = isChoosing
+                ? ChoiceHint(top.Card)
                 : $"카드를 눌러 뒤집기 ({_cards.Count}장 남음)";
             return;
         }

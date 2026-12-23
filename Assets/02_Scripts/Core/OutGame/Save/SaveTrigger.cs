@@ -7,7 +7,7 @@ public enum SaveTrigger
     // 팩 해금
     PackUnlocked,
 
-    // 히트 카드 보관·판매
+    // 히트 카드 등록·판매
     HitResolved,
 
     // 게임 클리어

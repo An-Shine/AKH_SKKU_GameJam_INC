@@ -16,9 +16,9 @@ public class EconomySettleTests
         return new Economy(money, Enumerable.Range(0, count).Select(index => new PackPrice(1m, index == 0 ? (decimal?)null : 0m)).ToArray());
     }
 
-    private static void Receive(Dex dex, string id, bool hit = false)
+    private static void Receive(Dex dex, string id)
     {
-        dex.Receive(0, new OpenedCard(new CardCandidate(id, true), 1, hit), 1m, 0.5m);
+        dex.Receive(Cards(id), new OpenedCard(new CardCandidate(id, true), 1, false));
     }
 
     private static Dex Basket(params string[] ids)
@@ -233,15 +233,14 @@ public class EconomySettleTests
     }
 
     [Test]
-    public void 정산은_도감과_히트_선택_대기를_지우지_않는다()
+    public void 정산은_도감을_지우지_않는다()
     {
-        // 준비: 중복 A와 대기 H
+        // 준비: 등록한 A와 중복 A
         var economy = Create();
         var dex = Basket("A");
-        Receive(dex, "H", true);
         // 실행: 바구니만 정산
-        economy.Settle(dex, new Dictionary<string, decimal> { ["A"] = 1m }, new[] { Cards("A", "H") }, 0m);
-        // 확인: 바구니 외 상태 유지
-        Assert.That((dex.SellBasket.Count, dex.IsRegistered("A"), dex.IsRegistered("H"), dex.PendingHit?.Card.Id), Is.EqualTo((0, true, true, "H")));
+        economy.Settle(dex, new Dictionary<string, decimal> { ["A"] = 1m }, new[] { Cards("A") }, 0m);
+        // 확인: 등록 유지
+        Assert.That((dex.SellBasket.Count, dex.IsRegistered("A")), Is.EqualTo((0, true)));
     }
 }

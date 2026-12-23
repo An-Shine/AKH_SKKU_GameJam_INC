@@ -4,7 +4,7 @@ using System.Collections.Generic;
 public sealed class GameSave
 {
     // 지금 저장 버전
-    public const int CurrentVersion = 1;
+    public const int CurrentVersion = 2;
 
     // 저장 버전, 빠진 데이터는 0
     public int Version { get; set; }
@@ -20,8 +20,6 @@ public sealed class GameSave
     public decimal RegistrationBonusRate { get; set; }
 
     public decimal CompletionBonusPerPack { get; set; }
-
-    public decimal KeptHitWeight { get; set; }
 
     public decimal SalesEndingAmount { get; set; }
 
@@ -46,9 +44,6 @@ public sealed class GameSave
     // 담긴 순서
     public List<OpenedCardSave> SellBasket { get; set; }
 
-    // 팩 순서대로 히트 보관 수, 길이는 팩 수
-    public List<int> KeptHitCounts { get; set; }
-
     // 팩 순서대로 히트가 연속으로 안 나온 팩 수, 천장을 넣기 전의 세이브는 null
     public List<int> FeverCounts { get; set; }
 
@@ -66,10 +61,5 @@ public sealed class GameSave
     // 처리한 장수
     public int NextCardIndex { get; set; }
 
-    // 마지막으로 처리한 히트 카드의 선택 대기 여부
-    public bool HitPending { get; set; }
-
     public bool SalesEndingAchieved { get; set; }
-
-    public bool DexEndingAchieved { get; set; }
 }

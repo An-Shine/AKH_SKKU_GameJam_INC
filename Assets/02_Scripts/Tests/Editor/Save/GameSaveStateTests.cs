@@ -10,6 +10,7 @@ public class GameSaveStateTests
     private sealed class FixedRandom : IRandomSource
     {
         private readonly int _hitRoll;
+        private int _front;
 
         public FixedRandom(int hitRoll)
         {
@@ -18,15 +19,14 @@ public class GameSaveStateTests
 
         public int Next(int maxExclusive)
         {
-            // 히트 판정 해상도로 두 용도 구분
-            return maxExclusive == PackOpener.HitRollResolution ? _hitRoll : 0;
+            // 히트 판정 해상도로 구분하고 등급 표 네 칸은 차례로 고르기
+            return maxExclusive == PackOpener.HitRollResolution ? _hitRoll : maxExclusive == 4 ? _front++ % 4 : 0;
         }
     }
 
     private const int NoHitRoll = 9999;
 
     private static readonly OpenedCard FifthGradeCard = new OpenedCard(new CardCandidate("A-g5", true), 5, false);
-    private static readonly OpenedCard FirstPackHit = new OpenedCard(new CardCandidate("A-g6", true), 6, true);
     private static readonly OpenedCard SecondPackHit = new OpenedCard(new CardCandidate("B-g6", true), 6, true);
 
     private static GamePack CreatePack(string prefix, decimal price, decimal? unlockCost, params CardCandidate[] firstGrade)
@@ -55,8 +55,8 @@ public class GameSaveStateTests
             .SelectMany(grade => pack.Cards.CardsOf(grade).Select(card => (card.Id, Grade: grade))))
             .ToDictionary(card => card.Id, card => card.Grade == 5 ? fifthGradeValue : card.Grade == 6 ? sixthGradeValue : 1m);
 
-        // 등록 0.5, 완성 0.1, 보관 가중치 0.01, 튜토리얼 1번, 판매 엔딩 100, 자동 처리 2번
-        return new Game(packs, values, startingMoney, 0.5m, 0.1m, 0.01m, 1, new FixedRandom(NoHitRoll), 100m, 2);
+        // 등록 0.5, 완성 0.1, 튜토리얼 1번, 판매 엔딩 100, 자동 처리 2번
+        return new Game(packs, values, startingMoney, 0.5m, 0.1m, 1, new FixedRandom(NoHitRoll), 100m, 2);
     }
 
     private static Game Restore(GameSave save, int hitRoll = NoHitRoll)
@@ -75,14 +75,7 @@ public class GameSaveStateTests
     private static void Receive(Game game, int packIndex, OpenedCard card)
     {
         // 돈을 바꾸지 않고 도감과 바구니로만 분류
-        game.Dex.Receive(packIndex, card, 1m, 0.5m);
-    }
-
-    private static void ReceiveHit(Game game, int packIndex, OpenedCard card, bool keep)
-    {
-        // 히트 카드를 받고 바로 보관 또는 판매 선택
-        Receive(game, packIndex, card);
-        game.Dex.TryResolveHit(keep);
+        game.Dex.Receive(game.Packs[packIndex].Cards, card);
     }
 
     private static void PutFifthGradeInBasket(Game game)
@@ -94,14 +87,11 @@ public class GameSaveStateTests
 
     private static void OpenAndFinishPack(Game game)
     {
-        // 다음 예약을 열고 히트는 보관하며 유휴까지 처리
+        // 다음 예약을 열고 등록할 수 있는 카드는 등록하며 유휴까지 처리
         game.TryStartNextPack();
         while (game.IsBusy)
         {
-            if (!game.TryProcessNextCard())
-            {
-                game.TryResolveHit(true);
-            }
+            game.ProcessNext();
         }
     }
 
@@ -120,7 +110,7 @@ public class GameSaveStateTests
         // 바구니를 A-g5, 판매한 히트 B-g6, A-g5 순서로 채우기
         var game = CreateGame();
         PutFifthGradeInBasket(game);
-        ReceiveHit(game, 1, SecondPackHit, false);
+        game.Dex.AddToSellBasket(SecondPackHit);
         Receive(game, 0, FifthGradeCard);
         return game;
     }
@@ -272,21 +262,6 @@ public class GameSaveStateTests
 
         // 확인: 두 번째만 true
         Assert.That(restored.Dex.SellBasket.Select(card => card.IsHit), Is.EqualTo(new[] { false, true, false }));
-    }
-
-    [Test]
-    public void 팩_1번의_히트를_2번_보관했으면_복원한_보관_수는_0_2_0이다()
-    {
-        // 준비: 1번 팩 히트 카드 2번 보관
-        var game = CreateGame();
-        ReceiveHit(game, 1, SecondPackHit, true);
-        ReceiveHit(game, 1, SecondPackHit, true);
-
-        // 실행: 저장하고 복원
-        var restored = RoundTrip(game);
-
-        // 확인: 팩 순서대로 0, 2, 0
-        Assert.That(Enumerable.Range(0, 3).Select(index => restored.Dex.KeptCount(index)), Is.EqualTo(new[] { 0, 2, 0 }));
     }
 
     [Test]
@@ -488,23 +463,21 @@ public class GameSaveStateTests
     [Test]
     public void 복원한_뒤_저장_데이터의_진행_목록을_비워도_복원한_판은_그대로다()
     {
-        // 준비: 예약 1개, 등록 1종, 바구니 1장, 0번 팩 보관 1인 판의 복원
+        // 준비: 예약 1개, 등록 1종, 바구니 1장인 판의 복원
         var game = CreateGame();
         game.TryBuy(0);
-        ReceiveHit(game, 0, FirstPackHit, true);
-        ReceiveHit(game, 0, FirstPackHit, false);
+        PutFifthGradeInBasket(game);
         var save = game.ToSave();
         var restored = Restore(save);
 
-        // 실행: 저장 데이터의 네 목록 비우기 (저장되지 않은 목록은 확인 단계에서 실패)
+        // 실행: 저장 데이터의 세 목록 비우기 (저장되지 않은 목록은 확인 단계에서 실패)
         save.Reservations?.Clear();
         save.RegisteredIds?.Clear();
         save.SellBasket?.Clear();
-        save.KeptHitCounts?.Clear();
 
-        // 확인: 네 값 모두 1
-        Assert.That((restored.Reservations.Count, restored.Dex.RegisteredIds.Count, restored.Dex.SellBasket.Count, restored.Dex.KeptCount(0)),
-            Is.EqualTo((1, 1, 1, 1)));
+        // 확인: 세 값 모두 1
+        Assert.That((restored.Reservations.Count, restored.Dex.RegisteredIds.Count, restored.Dex.SellBasket.Count),
+            Is.EqualTo((1, 1, 1)));
     }
 
     [Test]

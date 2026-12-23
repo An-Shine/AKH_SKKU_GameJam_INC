@@ -25,9 +25,6 @@ public enum LoadingStep
     // 새 게임 준비가 아님
     None,
 
-    // 뽑힌 카드의 시세
-    Prices,
-
     // 첫 팩의 카드 그림
     Images
 }

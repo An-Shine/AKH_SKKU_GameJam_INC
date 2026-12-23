@@ -5,7 +5,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-// 마우스를 올린 팩의 수록 등급과 5번째 카드 등급, 현재 히트 확률을 보여 주는 안내판
+// 마우스를 올린 팩의 등급별 확률과 5번째 카드 등급, 히트 확률을 보여 주는 안내판
 public sealed class PackTipView : MonoBehaviour
 {
     private const int NoPack = -1;
@@ -34,10 +34,10 @@ public sealed class PackTipView : MonoBehaviour
     [SerializeField] private Image[] _rowCards;
     [SerializeField] private TMP_Text[] _rowGrades;
     [SerializeField] private TMP_Text[] _rowNames;
-    [SerializeField] private TMP_Text[] _rowCounts;
+    [SerializeField] private TMP_Text[] _rowChances;
     [SerializeField] private RectTransform _hitTag;
 
-    // 5번째 카드의 평소와 히트 순서
+    // 5번째 카드의 확정과 히트 순서
     [SerializeField] private Image[] _slotCards;
     [SerializeField] private TMP_Text[] _slotNames;
     [SerializeField] private TMP_Text[] _slotNameShadows;
@@ -48,8 +48,7 @@ public sealed class PackTipView : MonoBehaviour
     [SerializeField] private Sprite[] _smallCards;
     [SerializeField] private Sprite[] _bigCards;
     [SerializeField] private Color[] _haloColors;
-    [SerializeField] private Color _countColor = new Color(0.23f, 0.11f, 0.14f);
-    [SerializeField] private Color _completeColor = new Color(0.18f, 0.48f, 0.29f);
+    [SerializeField] private Color _darkColor = new Color(0.23f, 0.11f, 0.14f);
 
     private RectTransform _target;
     private int _packIndex = NoPack;
@@ -151,9 +150,10 @@ public sealed class PackTipView : MonoBehaviour
         var pack = game.Packs[_packIndex];
         _nameLabel.text = _runner.Spec.Packs[_packIndex].Name;
         _priceLabel.text = MoneyText.Format(pack.Price.Price);
-        _chanceLabel.text = (game.HitChance(_packIndex) * 100m).ToString("0.0", CultureInfo.InvariantCulture) + "%";
+        var hitChance = game.HitChance(_packIndex);
+        _chanceLabel.text = (hitChance * 100m).ToString("0.0", CultureInfo.InvariantCulture) + "%";
 
-        // 수록 등급마다 도감에 모은 수 (shortcut: 줄이 4개라 한 팩에 등급이 5개 이상이면 뒤쪽은 숨음, 그런 팩을 만들면 줄 추가)
+        // 앞 4장에서 한 장마다 나올 등급 확률, 히트 등급은 5번째 카드의 히트 확률 (shortcut: 줄이 4개라 한 팩에 등급이 5개 이상이면 뒤쪽은 숨음, 그런 팩을 만들면 줄 추가)
         var grades = _runner.Spec.Grades.Where(row => pack.Cards.CardsOf(row.Grade).Count > 0).ToList();
         for (int i = 0; i < _rows.Length; i++)
         {
@@ -163,20 +163,22 @@ public sealed class PackTipView : MonoBehaviour
                 continue;
             }
 
-            var cards = pack.Cards.CardsOf(grades[i].Grade);
-            var registered = cards.Count(card => game.Dex.IsRegistered(card.Id));
-            _rowCards[i].sprite = _smallCards[grades[i].Grade - 1];
-            _rowGrades[i].text = grades[i].Grade + "등급";
+            var grade = grades[i].Grade;
+            var isHit = grade == pack.Slots.HitGrade;
+            var frontGrades = pack.Slots.FrontGrades;
+            var chance = isHit ? hitChance : (decimal)frontGrades.Count(front => front == grade) / frontGrades.Count;
+            _rowCards[i].sprite = _smallCards[grade - 1];
+            _rowGrades[i].text = grade + "등급";
             _rowNames[i].text = grades[i].Label;
-            _rowCounts[i].text = registered + "/" + cards.Count;
-            _rowCounts[i].color = registered == cards.Count ? _completeColor : _countColor;
-            if (grades[i].Grade == pack.Slots.HitGrade)
+            _rowChances[i].text = (chance * 100m).ToString("0.#", CultureInfo.InvariantCulture) + "%";
+            _rowChances[i].color = _darkColor;
+            if (isHit)
             {
                 _hitTag.anchoredPosition = new Vector2(_hitTag.anchoredPosition.x, _rows[i].anchoredPosition.y);
             }
         }
 
-        // 5번째 카드의 평소 등급과 히트 등급
+        // 5번째 카드의 확정 등급과 히트 등급
         ShowSlot(0, pack.Slots.NormalGrade);
         ShowSlot(1, pack.Slots.HitGrade);
         _hitHalo.color = _haloColors[pack.Slots.HitGrade - 1];
@@ -191,8 +193,8 @@ public sealed class PackTipView : MonoBehaviour
 
         // 밝은 프리즘 카드에서만 글자와 그림자 색 맞바꾸기
         var isPrism = grade == PrismGrade;
-        _slotNames[slot].color = isPrism ? _countColor : Color.white;
-        _slotNameShadows[slot].color = isPrism ? Color.white : _countColor;
+        _slotNames[slot].color = isPrism ? _darkColor : Color.white;
+        _slotNameShadows[slot].color = isPrism ? Color.white : _darkColor;
         _slotGrades[slot].text = grade + "등급";
     }
 }

@@ -16,11 +16,11 @@ public class SaveJsonTests
 
     private static Game CreateGame()
     {
-        // 빌드 기본값 기획과 등급마다 후보 20장으로 만든 새 판
-        var candidates = Enumerable.Range(1, 8).ToDictionary(grade => grade, grade => (IReadOnlyList<CardCandidate>)Enumerable.Range(1, 20)
+        // 빌드 기본값 기획과 등급마다 후보 60장으로 만든 새 판
+        var candidates = Enumerable.Range(1, 8).ToDictionary(grade => grade, grade => (IReadOnlyList<CardCandidate>)Enumerable.Range(1, 60)
             .Select(number => new CardCandidate($"g{grade}-{number:00}", true)).ToArray());
         NewGameDraft.TryCreate(SpecParser.Parse(null, null, null, null), candidates, new ZeroRandom(), out var draft);
-        return draft.Complete(draft.CardIdsToPrice.ToDictionary(id => id, id => 2.00m));
+        return draft.Complete(Enumerable.Range(5, 4).SelectMany(grade => draft.CardPoolByGrade[grade]).ToDictionary(card => card.Id, card => 2.00m));
     }
 
     private static Game CreateProcessingGame()
@@ -28,15 +28,15 @@ public class SaveJsonTests
         // 중복 카드 한 장을 바구니에 담고 팩 3개를 사서 첫 팩의 2장 처리
         var game = CreateGame();
         var card = new OpenedCard(game.Packs[0].Cards.CardsOf(1)[0], 1, false);
-        game.Dex.Receive(0, card, 0.10m, 0.5m);
-        game.Dex.Receive(0, card, 0.10m, 0.5m);
+        game.Dex.Receive(game.Packs[0].Cards, card);
+        game.Dex.Receive(game.Packs[0].Cards, card);
         for (var i = 0; i < 3; i++)
         {
             game.TryBuy(0);
         }
         game.TryStartNextPack();
-        game.TryProcessNextCard();
-        game.TryProcessNextCard();
+        game.ProcessNext();
+        game.ProcessNext();
         return game;
     }
 
@@ -133,7 +133,7 @@ public class SaveJsonTests
     {
         // 준비: 버전 항목만 지운 JSON
         var json = SaveJson.Write(CreateGame().ToSave());
-        var withoutVersion = json.Replace("\"Version\":1,", "");
+        var withoutVersion = json.Replace("\"Version\":2,", "");
         Assume.That(withoutVersion, Is.Not.EqualTo(json));
 
         // 실행: 되돌리기

@@ -68,7 +68,7 @@ public class SaveTimingTests
     }
 
     [Test]
-    public void 저장_뒤_1초에_히트를_보관하거나_판매하면_바로_저장한다()
+    public void 저장_뒤_1초에_히트를_등록하거나_판매하면_바로_저장한다()
     {
         // 준비: 저장 뒤 1초
         var timing = CreateSavedBefore(1m);

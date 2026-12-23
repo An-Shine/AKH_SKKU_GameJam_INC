@@ -5,15 +5,10 @@ using NUnit.Framework;
 // 카드 처리 중인 판의 저장과 복원 테스트
 public class GameSaveProcessingTests
 {
-    // 히트 판정에는 9999, 카드 고르기에는 정한 순서의 값(없으면 0)을 주고 횟수를 세는 가짜 난수
+    // 히트 판정에는 9999, 앞 네 장은 등급 표 순서대로 주고 횟수를 세는 가짜 난수
     private sealed class FakeRandom : IRandomSource
     {
-        private readonly Queue<int> _picks;
-
-        public FakeRandom(params int[] picks)
-        {
-            _picks = new Queue<int>(picks);
-        }
+        private int _front;
 
         public int CallCount { get; private set; }
 
@@ -25,7 +20,8 @@ public class GameSaveProcessingTests
             {
                 return 9999;
             }
-            return _picks.Count > 0 ? _picks.Dequeue() : 0;
+            // 등급 표 네 칸은 차례로, 카드는 첫 장
+            return maxExclusive == 4 ? _front++ % 4 : 0;
         }
     }
 
@@ -42,7 +38,7 @@ public class GameSaveProcessingTests
     }
 
     private static Game CreateGame(decimal startingMoney = 5m, decimal fifthGradeValue = 2.37m, decimal salesEndingAmount = 100m,
-        bool firstCardHasImage = true, params int[] picks)
+        bool firstCardHasImage = true)
     {
         // 5등급 시세만 따로 정한 팩 세 개
         var packs = new[]
@@ -55,8 +51,8 @@ public class GameSaveProcessingTests
             .SelectMany(grade => pack.Cards.CardsOf(grade).Select(card => (card.Id, Grade: grade))))
             .ToDictionary(card => card.Id, card => card.Grade == 5 ? fifthGradeValue : 1m);
 
-        // 등록 0.5, 완성 0.1, 보관 가중치 0.01, 튜토리얼 1번, 자동 처리 2번
-        return new Game(packs, values, startingMoney, 0.5m, 0.1m, 0.01m, 1, new FakeRandom(picks), salesEndingAmount, 2);
+        // 등록 0.5, 완성 0.1, 튜토리얼 1번, 자동 처리 2번
+        return new Game(packs, values, startingMoney, 0.5m, 0.1m, 1, new FakeRandom(), salesEndingAmount, 2);
     }
 
     private static Game Restore(GameSave save)
@@ -85,7 +81,7 @@ public class GameSaveProcessingTests
         var results = new bool[count];
         for (int index = 0; index < count; index++)
         {
-            results[index] = game.TryProcessNextCard();
+            results[index] = game.ProcessNext();
         }
         return results;
     }
@@ -99,12 +95,12 @@ public class GameSaveProcessingTests
         return game;
     }
 
-    private static Game CreatePendingHitGame(decimal startingMoney = 5m)
+    private static Game CreateHitLeftGame()
     {
-        // 1번 팩의 5장을 처리해 튜토리얼 히트 B-g6 선택 대기
-        var game = CreateGame(startingMoney);
+        // 1번 팩의 4장을 처리해 튜토리얼 히트 B-g6만 남김
+        var game = CreateGame();
         BuyAndOpen(game, 1);
-        Process(game, 5);
+        Process(game, 4);
         return game;
     }
 
@@ -113,34 +109,13 @@ public class GameSaveProcessingTests
         // 바구니에 A-g5 1장을 두고 0번 팩의 2장 처리
         var game = CreateGame(fifthGradeValue: 2.00m, salesEndingAmount: 3m);
         var card = new OpenedCard(new CardCandidate("A-g5", true), 5, false);
-        game.Dex.Receive(0, card, 2.00m, 0.5m);
-        game.Dex.Receive(0, card, 2.00m, 0.5m);
+        game.Dex.Receive(game.Packs[0].Cards, card);
+        game.Dex.Receive(game.Packs[0].Cards, card);
         BuyAndOpen(game, 0);
         Process(game, 2);
 
         // 처리 중 정산으로 판매 목표 3.00 도달
         game.Settle();
-        return game;
-    }
-
-    private static Game CreateDexEndingGame()
-    {
-        // A1만 빼고 모든 수록 카드 등록
-        var game = CreateGame(picks: new[] { 0, 1 });
-        for (int packIndex = 0; packIndex < game.Packs.Count; packIndex++)
-        {
-            for (int grade = 1; grade <= 6; grade++)
-            {
-                foreach (var card in game.Packs[packIndex].Cards.CardsOf(grade).Where(card => card.Id != "A1"))
-                {
-                    game.Dex.Receive(packIndex, new OpenedCard(card, grade, false), 1m, 0.5m);
-                }
-            }
-        }
-
-        // 0번 팩의 두 번째 카드 A1로 도감 완성
-        BuyAndOpen(game, 0);
-        Process(game, 2);
         return game;
     }
 
@@ -250,107 +225,26 @@ public class GameSaveProcessingTests
     }
 
     [Test]
-    public void 히트_선택_대기_중이면_복원한_대기_카드는_같은_카드다()
+    public void 히트만_남은_판을_복원하면_등록할_수_있다()
     {
-        // 준비: B-g6 선택 대기 판
-        var game = CreatePendingHitGame();
+        // 준비: B-g6만 남기고 복원한 판
+        var restored = RoundTrip(CreateHitLeftGame());
 
-        // 실행: 저장하고 복원
-        var restored = RoundTrip(game);
+        // 실행: 등록
+        bool registered = restored.TryProcessNextCard(true);
 
-        // 확인: B-g6 대기
-        Assert.That(restored.Dex.PendingHit?.Card.Id, Is.EqualTo("B-g6"));
+        // 확인: 등록하고 유휴
+        Assert.That((registered, restored.Dex.IsRegistered("B-g6"), restored.IsBusy), Is.EqualTo((true, true, false)));
     }
 
     [Test]
-    public void 히트_선택_대기_중이면_복원한_대기_카드의_출처는_1번_팩이다()
+    public void 히트만_남은_판을_복원해_팔면_바구니_마지막에_담긴다()
     {
-        // 준비: 1번 팩에서 나온 히트 선택 대기 판
-        var game = CreatePendingHitGame();
+        // 준비: B-g6만 남기고 복원한 판
+        var restored = RoundTrip(CreateHitLeftGame());
 
-        // 실행: 저장하고 복원
-        var restored = RoundTrip(game);
-
-        // 확인: 출처 1번 팩
-        Assert.That(restored.Dex.PendingHitPackIndex, Is.EqualTo(1));
-    }
-
-    [Test]
-    public void 히트_선택_대기_판을_복원하면_다음_카드를_처리하지_않는다()
-    {
-        // 준비: 히트 선택 대기로 복원한 판
-        var restored = RoundTrip(CreatePendingHitGame());
-
-        // 실행: 다음 카드 처리
-        bool processed = restored.TryProcessNextCard();
-
-        // 확인: 처리 거부
-        Assert.That(processed, Is.EqualTo(false));
-    }
-
-    [Test]
-    public void 예약이_남은_히트_선택_대기_판을_복원하면_다음_팩을_열지_않는다()
-    {
-        // 준비: 0번 팩 예약을 남기고 히트 선택 대기로 복원한 판
-        var game = CreatePendingHitGame(6m);
-        game.TryBuy(0);
-        var restored = RoundTrip(game);
-
-        // 실행: 다음 팩 열기
-        bool started = restored.TryStartNextPack();
-
-        // 확인: 개봉 거부
-        Assert.That(started, Is.EqualTo(false));
-    }
-
-    [Test]
-    public void 히트_선택_대기_판을_복원해_보관을_고르면_성공한다()
-    {
-        // 준비: 히트 선택 대기로 복원한 판
-        var restored = RoundTrip(CreatePendingHitGame());
-
-        // 실행: 보관 선택
-        bool resolved = restored.TryResolveHit(true);
-
-        // 확인: 선택 성공
-        Assert.That(resolved, Is.EqualTo(true));
-    }
-
-    [Test]
-    public void 히트_선택_대기_판을_복원해_보관을_고르면_출처_팩의_보관_수가_0에서_1이_된다()
-    {
-        // 준비: 히트 선택 대기로 복원한 판
-        var restored = RoundTrip(CreatePendingHitGame());
-        int before = restored.Dex.KeptCount(1);
-
-        // 실행: 보관 선택
-        restored.TryResolveHit(true);
-
-        // 확인: 1번 팩 보관 수 0 → 1
-        Assert.That((before, restored.Dex.KeptCount(1)), Is.EqualTo((0, 1)));
-    }
-
-    [Test]
-    public void 히트_선택_대기_판을_복원해_보관을_고르면_대기가_풀린다()
-    {
-        // 준비: 히트 선택 대기로 복원한 판
-        var restored = RoundTrip(CreatePendingHitGame());
-
-        // 실행: 보관 선택
-        restored.TryResolveHit(true);
-
-        // 확인: 대기 없음
-        Assert.That(restored.Dex.PendingHit, Is.EqualTo(null));
-    }
-
-    [Test]
-    public void 히트_선택_대기_판을_복원해_판매를_고르면_바구니_마지막에_담긴다()
-    {
-        // 준비: 히트 선택 대기로 복원한 판
-        var restored = RoundTrip(CreatePendingHitGame());
-
-        // 실행: 판매 선택
-        restored.TryResolveHit(false);
+        // 실행: 판매
+        restored.TryProcessNextCard(false);
 
         // 확인: 마지막 카드 B-g6
         Assert.That(restored.Dex.SellBasket.LastOrDefault().Card.Id, Is.EqualTo("B-g6"));
@@ -422,32 +316,6 @@ public class GameSaveProcessingTests
     }
 
     [Test]
-    public void 처리_중_도감을_완성했으면_복원한_도감_엔딩_기록은_true다()
-    {
-        // 준비: 도감 엔딩 판
-        var game = CreateDexEndingGame();
-
-        // 실행: 저장하고 복원
-        var restored = RoundTrip(game);
-
-        // 확인: 도감 엔딩 달성
-        Assert.That(restored.Progress.DexEndingAchieved, Is.EqualTo(true));
-    }
-
-    [Test]
-    public void 처리_중_도감을_완성했어도_복원한_판은_클리어가_아니다()
-    {
-        // 준비: 도감 엔딩 판
-        var game = CreateDexEndingGame();
-
-        // 실행: 저장하고 복원
-        var restored = RoundTrip(game);
-
-        // 확인: 클리어 전
-        Assert.That(restored.Progress.HasCleared, Is.EqualTo(false));
-    }
-
-    [Test]
     public void 판매_엔딩_판을_복원해_남은_3장_중_2장만_처리하면_클리어가_아니다()
     {
         // 준비: 판매 엔딩을 달성하고 복원한 판
@@ -461,32 +329,6 @@ public class GameSaveProcessingTests
     }
 
     [Test]
-    public void 도감_엔딩만_달성했으면_복원한_판매_엔딩_기록은_false다()
-    {
-        // 준비: 도감 엔딩 판
-        var game = CreateDexEndingGame();
-
-        // 실행: 저장하고 복원
-        var restored = RoundTrip(game);
-
-        // 확인: 판매 엔딩 미달성
-        Assert.That(restored.Progress.SalesEndingAchieved, Is.EqualTo(false));
-    }
-
-    [Test]
-    public void 판매_엔딩만_달성했으면_복원한_도감_엔딩_기록은_false다()
-    {
-        // 준비: 판매 엔딩 판
-        var game = CreateSalesEndingGame();
-
-        // 실행: 저장하고 복원
-        var restored = RoundTrip(game);
-
-        // 확인: 도감 엔딩 미달성
-        Assert.That(restored.Progress.DexEndingAchieved, Is.EqualTo(false));
-    }
-
-    [Test]
     public void 팩을_열기만_한_판을_복원하면_첫_카드를_처리한다()
     {
         // 준비: 0번 팩을 열기만 하고 복원한 판
@@ -495,7 +337,7 @@ public class GameSaveProcessingTests
         var restored = RoundTrip(game);
 
         // 실행: 첫 카드 처리
-        bool processed = restored.TryProcessNextCard();
+        bool processed = restored.ProcessNext();
 
         // 확인: 처리 성공
         Assert.That(processed, Is.EqualTo(true));
@@ -509,7 +351,7 @@ public class GameSaveProcessingTests
         decimal before = restored.Money;
 
         // 실행: 신규 A-g2 처리
-        restored.TryProcessNextCard();
+        restored.ProcessNext();
 
         // 확인: 등록 보너스 0.50 반영
         Assert.That((before, restored.Money), Is.EqualTo((4.50m, 5.00m)));
@@ -568,7 +410,7 @@ public class GameSaveProcessingTests
         var save = game.ToSave();
 
         // 실행: 원래 판에서 1장 더 처리한 뒤 복원
-        game.TryProcessNextCard();
+        game.ProcessNext();
         var restored = Restore(save);
 
         // 확인: 저장한 순간의 2장
@@ -587,18 +429,5 @@ public class GameSaveProcessingTests
 
         // 확인: 복원한 판의 5장 유지
         Assert.That(restored.ActiveCards.Count, Is.EqualTo(5));
-    }
-
-    [Test]
-    public void 히트_대기가_없는_판을_복원해_보관을_고르면_실패한다()
-    {
-        // 준비: 히트 대기 없이 2장 처리하고 복원한 판
-        var restored = RoundTrip(CreateTwoProcessedGame());
-
-        // 실행: 보관 선택
-        bool resolved = restored.TryResolveHit(true);
-
-        // 확인: 선택 거부
-        Assert.That(resolved, Is.EqualTo(false));
     }
 }

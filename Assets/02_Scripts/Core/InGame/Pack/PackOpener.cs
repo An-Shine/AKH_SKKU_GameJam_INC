@@ -1,13 +1,13 @@
 ﻿using System;
 using System.Collections.Generic;
 
-// 팩 하나를 열어 카드 5장 내기 (앞 4장 고정 등급, 5번째 히트 슬롯)
+// 팩 하나를 열어 카드 5장 내기 (앞 4장은 등급 표, 5번째는 히트 슬롯)
 public static class PackOpener
 {
     // 히트 판정 난수 해상도 (random.Next(HitRollResolution), 0.01%p 단위)
     public const int HitRollResolution = 10000;
 
-    // hitChance: 0~1 (PackHitChance.Current 결과)
+    // hitChance: 0~1
     public static IReadOnlyList<OpenedCard> Open(PackSlots slots, PackCardList cards, decimal hitChance, IRandomSource random)
     {
         // 슬롯 구성·수록 목록·난수 없음 거부
@@ -32,10 +32,11 @@ public static class PackOpener
             throw new ArgumentOutOfRangeException(nameof(hitChance), hitChance, "히트 확률은 0~1");
         }
 
-        // 고정 슬롯마다 슬롯 순서대로 그 등급 수록 카드 하나
+        // 앞의 카드마다 등급 표에서 등급을 정한 뒤 그 등급 수록 카드 하나
         var opened = new List<OpenedCard>();
-        foreach (var grade in slots.FixedGrades)
+        for (int i = 0; i < PackSlots.FrontCardCount; i++)
         {
+            var grade = slots.FrontGrades[random.Next(slots.FrontGrades.Count)];
             opened.Add(new OpenedCard(PickCard(cards, grade, random), grade, false));
         }
 

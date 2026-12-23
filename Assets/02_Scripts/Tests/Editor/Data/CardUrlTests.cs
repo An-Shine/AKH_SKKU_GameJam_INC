@@ -4,13 +4,6 @@ using NUnit.Framework;
 public class CardUrlTests
 {
     [Test]
-    public void 상세_주소는_카드_ID로_끝난다()
-    {
-        // 실행과 확인: 상세 주소
-        Assert.That(CardUrl.Detail("sv06.5-080"), Is.EqualTo("https://api.tcgdex.net/v2/en/cards/sv06.5-080"));
-    }
-
-    [Test]
     public void 작은_이미지_주소는_옮겨_둔_버킷의_카드_ID로_만든다()
     {
         // 실행과 확인: 작은 이미지

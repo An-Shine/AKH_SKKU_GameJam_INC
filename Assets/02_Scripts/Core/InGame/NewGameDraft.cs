@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-// 카드풀과 수록 목록까지 정하고 시세를 기다리는 새 판
+// 카드풀과 수록 목록까지 정하고 가격은 아직 정하지 않은 새 판
 public sealed class NewGameDraft
 {
     private readonly GameSpec _spec;
@@ -17,13 +17,6 @@ public sealed class NewGameDraft
         _packCards = packCards;
         _random = random;
         CardPoolByGrade = cardPoolByGrade;
-
-        // 고정가가 아닌 등급의 카드풀 ID 모으기
-        CardIdsToPrice = spec.Grades
-            .Where(row => !row.Price.IsFixed && cardPoolByGrade.ContainsKey(row.Grade))
-            .SelectMany(row => cardPoolByGrade[row.Grade])
-            .Select(card => card.Id)
-            .ToList();
     }
 
     // candidatesByGrade: 등급 → 검색으로 받은 후보 / 후보가 모자라면 false
@@ -95,10 +88,7 @@ public sealed class NewGameDraft
     // 등급 → 카드풀에 뽑힌 카드
     public IReadOnlyDictionary<int, IReadOnlyList<CardCandidate>> CardPoolByGrade { get; }
 
-    // 시세를 조회할 카드 ID (시세 등급의 카드풀 전체)
-    public IReadOnlyList<string> CardIdsToPrice { get; }
-
-    // marketPriceById: 카드 ID → 받은 시세(USD), 받지 못한 카드는 넣지 않음
+    // marketPriceById: 카드 ID → 시세(USD), 시세가 없는 카드는 빠짐
     public Game Complete(IReadOnlyDictionary<string, decimal> marketPriceById)
     {
         // 시세 목록 없음 거부
@@ -119,7 +109,6 @@ public sealed class NewGameDraft
             PackPricing.StartingMoney(prices[0].Price, settings.StartingMoneyMultiplier),
             settings.RegistrationBonusRate,
             settings.CompletionBonusPerPack,
-            settings.KeptHitWeight,
             settings.TutorialHitPackIndex,
             _random,
             PackPricing.SalesEnding(prices[prices.Count - 1].Price, settings.SalesEndingMultiplier),

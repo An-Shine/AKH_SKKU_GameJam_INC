@@ -92,10 +92,10 @@ public sealed class DexView : MonoBehaviour
 
         if (_game != _runner.Game)
         {
-            // 새 판의 전체 종류 수는 여러 팩에 겹친 카드를 한 번만 세기
+            // 모든 팩의 도감 칸 수
             _game = _runner.Game;
             _packIndex = 0;
-            _totalCount = _game.Packs.SelectMany(CardsOf).Select(entry => entry.Card.Id).Distinct().Count();
+            _totalCount = _game.Packs.Sum(pack => SlotsOf(pack).Count());
         }
 
         _shownCount = count;
@@ -141,43 +141,47 @@ public sealed class DexView : MonoBehaviour
 
         // 등급 순서로 앞 9장은 왼쪽, 나머지는 오른쪽
         var pack = _game.Packs[_packIndex];
-        var cards = CardsOf(pack).ToList();
-        for (int i = 0; i < cards.Count; i++)
+        var slots = SlotsOf(pack).ToList();
+        for (int i = 0; i < slots.Count; i++)
         {
             if (i == _slots.Count)
             {
                 _slots.Add(Instantiate(_slotTemplate, i < SlotsPerPage ? _leftPage : _rightPage));
             }
 
-            var card = cards[i].Card;
-            var grade = cards[i].Grade;
+            var card = slots[i].Card;
+            var grade = slots[i].Grade;
             _slots[i].gameObject.SetActive(true);
-            _slots[i].Show(card, grade, grade.Grade == pack.Slots.HitGrade, _game.Dex.IsRegistered(card.Id), () => Preview(card, grade));
+            _slots[i].Show(card, grade, grade.Grade == pack.Slots.HitGrade, () => Preview(card.Value, grade));
         }
 
-        // 카드가 적은 팩의 남는 칸 숨기기
-        for (int i = cards.Count; i < _slots.Count; i++)
+        // 칸이 적은 팩의 남는 칸 숨기기
+        for (int i = slots.Count; i < _slots.Count; i++)
         {
             _slots[i].gameObject.SetActive(false);
         }
 
         // 등록 수와 남은 장수, 완성 보너스 표시
-        var registered = cards.Count(entry => _game.Dex.IsRegistered(entry.Card.Id));
-        _titleLabel.text = $"{_runner.Spec.Packs[_packIndex].Name}  {registered}/{cards.Count}";
-        _statusLabel.text = registered < cards.Count
-            ? $"{cards.Count - registered}장 남음"
+        var registered = slots.Count(slot => slot.Card.HasValue);
+        _titleLabel.text = $"{_runner.Spec.Packs[_packIndex].Name}  {registered}/{slots.Count}";
+        _statusLabel.text = registered < slots.Count
+            ? $"{slots.Count - registered}장 남음"
             : $"완성! 판매 +{_runner.Spec.Settings.CompletionBonusPerPack * 100m:0.##}%";
-        _progressBack.gameObject.SetActive(registered < cards.Count);
-        _progressFill.gameObject.SetActive(registered < cards.Count);
-        _progressBack.sizeDelta = new Vector2(cards.Count * ProgressCellWidth, _progressBack.sizeDelta.y);
+        _progressBack.gameObject.SetActive(registered < slots.Count);
+        _progressFill.gameObject.SetActive(registered < slots.Count);
+        _progressBack.sizeDelta = new Vector2(slots.Count * ProgressCellWidth, _progressBack.sizeDelta.y);
         _progressFill.sizeDelta = new Vector2(registered * ProgressCellWidth, _progressFill.sizeDelta.y);
     }
 
-    private IEnumerable<(CardCandidate Card, GradeRow Grade)> CardsOf(GamePack pack)
+    private IEnumerable<(CardCandidate? Card, GradeRow Grade)> SlotsOf(GamePack pack)
     {
-        // 낮은 등급부터 수록 카드 나열
+        // 낮은 등급부터 등급마다 등록한 카드를 앞에 놓고 남은 칸은 비우기
         return _runner.Spec.Grades.OrderBy(grade => grade.Grade)
-            .SelectMany(grade => pack.Cards.CardsOf(grade.Grade).Select(card => (card, grade)));
+            .SelectMany(grade => pack.Cards.CardsOf(grade.Grade).Where(card => _game.Dex.IsRegistered(card.Id))
+                .Select(card => (CardCandidate?)card)
+                .Concat(Enumerable.Repeat<CardCandidate?>(null, pack.Cards.DexCountOf(grade.Grade)))
+                .Take(pack.Cards.DexCountOf(grade.Grade))
+                .Select(card => (card, grade)));
     }
 
     private void Preview(CardCandidate card, GradeRow grade)

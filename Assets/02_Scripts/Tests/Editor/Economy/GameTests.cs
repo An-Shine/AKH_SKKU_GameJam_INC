@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 
-// 핵심 루프 조립의 진행 순서와 히트 대기 및 경제 연결 검증
+// 핵심 루프 조립의 진행 순서와 등록·판매 선택 및 경제 연결 검증
 public class GameTests
 {
     private sealed class RollRandom : IRandomSource
@@ -39,7 +39,7 @@ public class GameTests
         var slots = unique ? new PackSlots(new[] { 1, 2, 3, 4 }, 5, 6, 0m) : new PackSlots(new[] { 1, 1, 1, 1 }, 1, 5, 0.03m);
         var packs = new[] { new GamePack(slots, cards, new PackPrice(1m, null)), new GamePack(slots, cards, new PackPrice(1m, 0m)) };
         var values = unique ? Enumerable.Range(1, 6).ToDictionary(grade => "C" + grade, _ => 0m) : new Dictionary<string, decimal> { ["A"] = 1m, ["H"] = 10m };
-        return new Game(packs, values, money, 0.5m, 0.1m, 0.01m, 1, random ?? new RollRandom());
+        return new Game(packs, values, money, 0.5m, 0.1m, 1, random ?? new RollRandom());
     }
 
     private static void ProcessFive(Game game)
@@ -47,7 +47,7 @@ public class GameTests
         // 한 팩의 다섯 장을 표시 완료한 입력
         for (int index = 0; index < 5; index++)
         {
-            game.TryProcessNextCard();
+            game.ProcessNext();
         }
     }
 
@@ -81,26 +81,78 @@ public class GameTests
         game.TryStartNextPack();
         // 실행: 다섯 장 분류와 추가 입력
         ProcessFive(game);
-        bool extra = game.TryProcessNextCard();
+        bool extra = game.ProcessNext();
         // 확인: 한 번 보너스와 중복 네 장
         Assert.That((game.Money, game.TotalSales, game.Dex.RegisteredIds.Count, game.Dex.SellBasket.Count, game.IsBusy, extra), Is.EqualTo((9.5m, 0m, 1, 4, false, false)));
     }
 
     [Test]
-    public void 히트_선택이_끝나야_다음_예약을_열_수_있다()
+    public void 다섯_장을_모두_처리해야_다음_예약을_열_수_있다()
     {
-        // 준비: 히트 팩과 다음 팩 예약
+        // 준비: 히트 팩의 네 장까지 처리하고 다음 팩 예약
         var game = Create(new RollRandom { HitRoll = 0 });
         game.TryBuy(0);
         game.TryBuy(1);
         game.TryStartNextPack();
-        ProcessFive(game);
-        // 실행: 대기 중 진행 시도 후 판매 선택
-        var waiting = (game.IsBusy, game.TryStartNextPack(), game.TryProcessNextCard(), game.Reservations.Count);
-        bool resolved = game.TryResolveHit(false);
+        for (int index = 0; index < 4; index++)
+        {
+            game.ProcessNext();
+        }
+        // 실행: 히트를 고르기 전과 판 뒤의 개봉
+        var waiting = (game.IsBusy, game.TryStartNextPack(), game.Reservations.Count);
+        bool sold = game.TryProcessNextCard(false);
         bool started = game.TryStartNextPack();
         // 확인: 선택 전후 진행 차이
-        Assert.That((waiting, resolved, started, game.ActivePackIndex, game.Reservations.Count), Is.EqualTo(((true, false, false, 1), true, true, (int?)1, 0)));
+        Assert.That((waiting, sold, started, game.ActivePackIndex, game.Reservations.Count), Is.EqualTo(((true, false, 1), true, true, (int?)1, 0)));
+    }
+
+    [Test]
+    public void 등록할_수_있는_카드도_팔_수_있다()
+    {
+        // 준비: 처음 나온 A
+        var game = Create();
+        game.TryBuy(0);
+        game.TryStartNextPack();
+        bool canRegister = game.CanRegisterNextCard;
+        // 실행: 등록하지 않고 판매
+        bool sold = game.TryProcessNextCard(false);
+        // 확인: 보너스와 등록 없이 바구니에만 추가
+        Assert.That((canRegister, sold, game.Money, game.Dex.IsRegistered("A"), game.Dex.SellBasket.Count), Is.EqualTo((true, true, 9m, false, 1)));
+    }
+
+    [Test]
+    public void 이미_등록한_카드를_등록하려_하면_상태를_바꾸지_않는다()
+    {
+        // 준비: A 등록 뒤 또 나온 A
+        var game = Create();
+        game.TryBuy(0);
+        game.TryStartNextPack();
+        game.TryProcessNextCard(true);
+        // 실행: 다시 등록
+        bool again = game.TryProcessNextCard(true);
+        // 확인: 같은 카드에서 멈춤
+        Assert.That((game.CanRegisterNextCard, again, game.NextCardIndex, game.Money, game.Dex.SellBasket.Count), Is.EqualTo((false, false, 1, 9.5m, 0)));
+    }
+
+    [Test]
+    public void 히트를_등록하면_보너스를_받고_팔면_바구니에_들어간다()
+    {
+        // 준비: 네 장을 판 히트 팩 두 판
+        var games = new[] { true, false }.Select(register =>
+        {
+            var game = Create(new RollRandom { HitRoll = 0 });
+            game.TryBuy(0);
+            game.TryStartNextPack();
+            for (int index = 0; index < 4; index++)
+            {
+                game.TryProcessNextCard(false);
+            }
+            // 실행: 히트 등록 또는 판매
+            game.TryProcessNextCard(register);
+            return (game.Money, game.Dex.IsRegistered("H"), game.Dex.SellBasket.Count, game.IsBusy);
+        });
+        // 확인: 등록은 $10의 50% 보너스, 판매는 바구니 한 장 추가
+        Assert.That(games, Is.EqualTo(new[] { (14m, true, 4, false), (9m, false, 5, false) }));
     }
 
     [Test]
@@ -112,30 +164,11 @@ public class GameTests
         game.TryStartNextPack();
         bool firstHit = game.ActiveCards[4].IsHit;
         ProcessFive(game);
-        game.TryResolveHit(true);
         // 실행: 에픽 재개봉
         game.TryBuy(1);
         game.TryStartNextPack();
         // 확인: 플래그와 단 한 번 확정
         Assert.That((firstHit, game.TutorialHitUsed, game.ActiveCards[4].IsHit), Is.EqualTo((true, true, false)));
-    }
-
-    [Test]
-    public void 보관_수는_다음_팩의_히트_판정에_반영된다()
-    {
-        // 준비: 레어 히트 보관
-        var random = new RollRandom { HitRoll = 0 };
-        var game = Create(random);
-        game.TryBuy(0);
-        game.TryStartNextPack();
-        ProcessFive(game);
-        game.TryResolveHit(true);
-        // 실행: 3퍼센트와 4퍼센트 사이 난수
-        random.HitRoll = 350;
-        game.TryBuy(0);
-        game.TryStartNextPack();
-        // 확인: 보관 가중치로 히트
-        Assert.That((game.Dex.KeptCount(0), game.ActiveCards[4].IsHit), Is.EqualTo((1, true)));
     }
 
     [Test]
@@ -146,11 +179,10 @@ public class GameTests
         game.TryBuy(0);
         game.TryStartNextPack();
         ProcessFive(game);
-        game.TryResolveHit(true);
         // 실행: 일반 중복 3장 정산
         decimal amount = game.Settle();
         // 확인: 20퍼센트 가산
-        Assert.That((amount, game.Money, game.TotalSales, game.Dex.SellBasket.Count), Is.EqualTo((3.6m, 13.1m, 3.6m, 0)));
+        Assert.That((amount, game.Money, game.TotalSales, game.Dex.SellBasket.Count), Is.EqualTo((3.6m, 18.1m, 3.6m, 0)));
     }
 
     [Test]
@@ -159,7 +191,7 @@ public class GameTests
         // 준비: 빈 테이블
         var game = Create();
         // 실행: 분류 시도
-        bool processed = game.TryProcessNextCard();
+        bool processed = game.ProcessNext();
         // 확인: 초기 상태 유지
         Assert.That((processed, game.Money, game.Dex.RegisteredIds.Count, game.NextCardIndex), Is.EqualTo((false, 10m, 0, 0)));
     }
@@ -173,21 +205,6 @@ public class GameTests
         bool started = game.TryStartNextPack();
         // 확인: 준비 상태 유지
         Assert.That((started, game.IsBusy, game.ActiveCards.Count, game.Money), Is.EqualTo((false, false, 0, 10m)));
-    }
-
-    [Test]
-    public void 히트_보관_재입력은_중복_적용되지_않는다()
-    {
-        // 준비: 한 번 보관
-        var game = Create(new RollRandom { HitRoll = 0 });
-        game.TryBuy(0);
-        game.TryStartNextPack();
-        ProcessFive(game);
-        game.TryResolveHit(true);
-        // 실행: 다시 보관
-        bool resolved = game.TryResolveHit(true);
-        // 확인: 보관 수 유지
-        Assert.That((resolved, game.Dex.KeptCount(0)), Is.EqualTo((false, 1)));
     }
 
     [Test]
@@ -207,7 +224,7 @@ public class GameTests
     {
         // 준비: 팩 없음
         // 실행 및 확인: 입력 거부
-        Assert.Throws<ArgumentNullException>(() => new Game(null, new Dictionary<string, decimal>(), 1m, 0.5m, 0.1m, 0.01m, 0, new RollRandom()));
+        Assert.Throws<ArgumentNullException>(() => new Game(null, new Dictionary<string, decimal>(), 1m, 0.5m, 0.1m, 0, new RollRandom()));
     }
 
     [Test]
@@ -216,16 +233,7 @@ public class GameTests
         // 준비: H 가격 없음
         var pack = new GamePack(new PackSlots(new[] { 1, 1, 1, 1 }, 1, 5, 0m), Cards(), new PackPrice(1m, null));
         // 실행 및 확인: 시작 전 가격 검사
-        Assert.Throws<ArgumentException>(() => new Game(new[] { pack }, new Dictionary<string, decimal> { ["A"] = 1m }, 1m, 0.5m, 0.1m, 0.01m, 0, new RollRandom()));
-    }
-
-    [Test]
-    public void 고정_슬롯이_3개면_예외이다()
-    {
-        // 준비: 잘못된 슬롯 수
-        var slots = new PackSlots(new[] { 1, 1, 1 }, 1, 5, 0m);
-        // 실행 및 확인: 5장 구성 검사
-        Assert.Throws<ArgumentException>(() => new GamePack(slots, Cards(), new PackPrice(1m, null)));
+        Assert.Throws<ArgumentException>(() => new Game(new[] { pack }, new Dictionary<string, decimal> { ["A"] = 1m }, 1m, 0.5m, 0.1m, 0, new RollRandom()));
     }
 
     [Test]
@@ -234,7 +242,7 @@ public class GameTests
         // 준비: 유효한 팩
         var pack = new GamePack(new PackSlots(new[] { 1, 1, 1, 1 }, 1, 5, 0m), Cards(), new PackPrice(1m, null));
         // 실행 및 확인: 난수 없음 거부
-        Assert.Throws<ArgumentNullException>(() => new Game(new[] { pack }, new Dictionary<string, decimal> { ["A"] = 1m, ["H"] = 10m }, 1m, 0.5m, 0.1m, 0.01m, 0, null));
+        Assert.Throws<ArgumentNullException>(() => new Game(new[] { pack }, new Dictionary<string, decimal> { ["A"] = 1m, ["H"] = 10m }, 1m, 0.5m, 0.1m, 0, null));
     }
 
     [Test]
@@ -243,7 +251,7 @@ public class GameTests
         // 준비: 유효한 팩
         var pack = new GamePack(new PackSlots(new[] { 1, 1, 1, 1 }, 1, 5, 0m), Cards(), new PackPrice(1m, null));
         // 실행 및 확인: 설정 범위 검사
-        Assert.Throws<ArgumentOutOfRangeException>(() => new Game(new[] { pack }, new Dictionary<string, decimal> { ["A"] = 1m, ["H"] = 10m }, 1m, -0.1m, 0.1m, 0.01m, 0, new RollRandom()));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new Game(new[] { pack }, new Dictionary<string, decimal> { ["A"] = 1m, ["H"] = 10m }, 1m, -0.1m, 0.1m, 0, new RollRandom()));
     }
 
     [Test]
@@ -269,11 +277,11 @@ public class GameTests
     {
         // 준비: 보너스를 더할 수 없는 잔액
         var pack = new GamePack(new PackSlots(new[] { 1, 1, 1, 1 }, 1, 5, 0m), Cards(), new PackPrice(1m, null));
-        var game = new Game(new[] { pack }, new Dictionary<string, decimal> { ["A"] = decimal.MaxValue, ["H"] = 1m }, decimal.MaxValue, 0.5m, 0.1m, 0.01m, 0, new RollRandom());
+        var game = new Game(new[] { pack }, new Dictionary<string, decimal> { ["A"] = decimal.MaxValue, ["H"] = 1m }, decimal.MaxValue, 0.5m, 0.1m, 0, new RollRandom());
         game.TryBuy(0);
         game.TryStartNextPack();
         // 실행: 잔액 범위를 넘기는 등록 보너스
-        var error = Assert.Catch(() => game.TryProcessNextCard());
+        var error = Assert.Catch(() => game.ProcessNext());
         // 확인: 반쪽 등록 없이 재시도할 수 있는 상태
         Assert.That((error.GetType(), game.Dex.IsRegistered("A"), game.NextCardIndex, game.Money, game.Dex.SellBasket.Count), Is.EqualTo((typeof(OverflowException), false, 0, decimal.MaxValue - 1m, 0)));
     }
@@ -285,7 +293,7 @@ public class GameTests
         var slots = new PackSlots(new[] { 1, 1, 1, 1 }, 1, 5, 0.03m);
         var cards = Cards();
         var packs = new[] { new GamePack(slots, cards, new PackPrice(1m, null)), new GamePack(slots, cards, new PackPrice(2m, 9.13m)) };
-        var game = new Game(packs, new Dictionary<string, decimal> { ["A"] = 1m, ["H"] = 10m }, 10m, 0.5m, 0.1m, 0.01m, 1, new RollRandom());
+        var game = new Game(packs, new Dictionary<string, decimal> { ["A"] = 1m, ["H"] = 10m }, 10m, 0.5m, 0.1m, 1, new RollRandom());
         // 실행: 열 간격의 자동 수익
         decimal paid = game.Tick(100m, IncomeSpec());
         // 확인: 돈만 증가하고 실제 판매 해금은 잠김
@@ -307,17 +315,17 @@ public class GameTests
     }
 
     [Test]
-    public void 선택_대기_히트도_등록_종류_수에_포함한다()
+    public void 등록한_히트도_등록_종류_수에_포함한다()
     {
-        // 준비: 일반 A와 히트 H가 등록된 선택 대기
+        // 준비: 일반 A와 히트 H 등록
         var game = Create(new RollRandom { HitRoll = 0 });
         game.TryBuy(0);
         game.TryStartNextPack();
         ProcessFive(game);
-        // 실행: 선택 대기 중 구간 수익
+        // 실행: 구간 수익
         decimal paid = game.Tick(10m, IncomeSpec(true));
-        // 확인: 보관하지 않은 히트도 등록으로 포함하며 선택은 유지
-        Assert.That((paid, game.Money, game.TotalSales, game.Dex.RegisteredIds.Count, game.Dex.KeptCount(0), game.Dex.PendingHit?.Card.Id, game.IsBusy, game.NextCardIndex), Is.EqualTo((2m, 11.5m, 0m, 2, 0, "H", true, 5)));
+        // 확인: 두 종류 구간 반영
+        Assert.That((paid, game.Money, game.Dex.RegisteredIds.Count), Is.EqualTo((2m, 16.5m, 2)));
     }
 
     [Test]
@@ -327,9 +335,9 @@ public class GameTests
         var game = Create();
         game.TryBuy(0);
         game.TryStartNextPack();
-        game.TryProcessNextCard();
-        game.TryProcessNextCard();
-        game.TryProcessNextCard();
+        game.ProcessNext();
+        game.ProcessNext();
+        game.ProcessNext();
         // 실행: 현재 등록 종류 수로 지급
         decimal paid = game.Tick(10m, IncomeSpec(true));
         // 확인: 한 종류 구간만 반영
@@ -401,11 +409,11 @@ public class GameTests
         var cards = PackCardList.Restore(new Dictionary<int, IReadOnlyList<CardCandidate>> { [1] = new[] { card } });
         var slots = new PackSlots(new[] { 1, 1, 1, 1 }, 1, 1, 0m);
         var packs = new[] { new GamePack(slots, cards, new PackPrice(1m, null)), new GamePack(slots, cards, new PackPrice(1m, 0m)) };
-        var game = new Game(packs, new Dictionary<string, decimal> { ["A"] = 1.05m }, 10m, 0m, 0.1m, 0.01m, 1, new RollRandom());
+        var game = new Game(packs, new Dictionary<string, decimal> { ["A"] = 1.05m }, 10m, 0m, 0.1m, 1, new RollRandom());
         game.TryBuy(0);
         game.TryStartNextPack();
-        game.TryProcessNextCard();
-        game.TryProcessNextCard();
+        game.ProcessNext();
+        game.ProcessNext();
         // 실행: 합계 조회 뒤 정산
         decimal amount = game.SellBasketAmount;
         var before = (game.Dex.SellBasket.Count, game.Money, game.TotalSales);
@@ -415,18 +423,16 @@ public class GameTests
     }
 
     [Test]
-    public void 히트_확률은_보관한_팩만_오른다()
+    public void 히트를_등록해도_히트_확률은_그대로다()
     {
-        // 준비: 첫 팩에서 히트 보관
+        // 준비: 첫 팩에서 히트
         var game = Create(new RollRandom { HitRoll = 0 });
         game.TryBuy(0);
         game.TryStartNextPack();
+        // 실행: 히트까지 등록
         ProcessFive(game);
-        decimal before = game.HitChance(0);
-        // 실행: 보관
-        game.TryResolveHit(true);
-        // 확인: 첫 팩만 1%p 증가
-        Assert.That((before, game.HitChance(0), game.HitChance(1)), Is.EqualTo((0.03m, 0.04m, 0.03m)));
+        // 확인: 두 팩 모두 기본 확률
+        Assert.That((game.Dex.IsRegistered("H"), game.HitChance(0), game.HitChance(1)), Is.EqualTo((true, 0.03m, 0.03m)));
     }
 
     [TestCase(-1)]

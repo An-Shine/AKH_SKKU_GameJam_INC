@@ -6,31 +6,31 @@ using NUnit.Framework;
 public sealed class ClearResultTests
 {
     [Test]
-    public void 두_팩에_들어간_카드는_한_번만_세고_모두_등록한_팩만_완성이다()
+    public void 도감_칸_수를_더하고_등급마다_칸을_모두_채운_팩만_완성이다()
     {
-        // 준비: 카드 b를 함께 쓰는 두 팩, 첫 팩만 모두 등록
+        // 준비: 카드 3종 가운데 2칸인 두 팩, 첫 팩만 두 칸 등록
         var save = new GameSave
         {
-            Packs = new List<PackSave> { Pack("a", "b"), Pack("b", "c") },
-            RegisteredIds = new List<string> { "a", "b" },
-            TotalSales = 12.5m,
-            SalesEndingAchieved = true
+            Packs = new List<PackSave> { Pack("a", "b", "c"), Pack("d", "e", "f") },
+            RegisteredIds = new List<string> { "a", "c", "d" },
+            TotalSales = 12.5m
         };
 
         // 실행: 결과 만들기
         var result = new ClearResult(save);
 
-        // 확인: 등록 수, 전체 수, 완성 팩 수, 누적 판매, 엔딩 종류
-        Assert.That((result.RegisteredCount, result.CardCount, result.CompletedPackCount, result.TotalSales, result.IsSalesEnding),
-            Is.EqualTo((2, 3, 1, 12.5m, true)));
+        // 확인: 등록 수, 전체 칸 수, 완성 팩 수, 누적 판매
+        Assert.That((result.RegisteredCount, result.CardCount, result.CompletedPackCount, result.TotalSales),
+            Is.EqualTo((3, 4, 1, 12.5m)));
     }
 
     private static PackSave Pack(params string[] ids)
     {
-        // 한 등급에 카드를 모두 넣은 팩
+        // 한 등급에 카드를 모두 넣고 도감은 두 칸인 팩
         return new PackSave
         {
-            CardsByGrade = new Dictionary<int, List<CardSave>> { [1] = ids.Select(id => new CardSave { Id = id }).ToList() }
+            CardsByGrade = new Dictionary<int, List<CardSave>> { [1] = ids.Select(id => new CardSave { Id = id }).ToList() },
+            DexCountByGrade = new Dictionary<int, int> { [1] = 2 }
         };
     }
 }

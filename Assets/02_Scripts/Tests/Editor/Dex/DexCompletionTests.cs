@@ -16,18 +16,23 @@ public class DexCompletionTests
 
     private static PackCardList List(params (string Id, int Grade)[] cards)
     {
+        return List(null, cards);
+    }
+
+    private static PackCardList List(Dictionary<int, int> dexCounts, params (string Id, int Grade)[] cards)
+    {
         // 등급별 후보를 전부 수록하는 테스트 목록 준비
         var pool = cards.GroupBy(card => card.Grade).ToDictionary(
             group => group.Key,
             group => (IReadOnlyList<CardCandidate>)group.Select(card => new CardCandidate(card.Id, true)).ToArray());
         var counts = pool.ToDictionary(pair => pair.Key, pair => pair.Value.Count);
-        return PackCardList.Draw(new PackSpec(counts), pool, new ZeroRandom());
+        return PackCardList.Draw(new PackSpec(counts, dexCounts), pool, new ZeroRandom());
     }
 
-    private static void Receive(Dex dex, string id, int grade = 1, bool hit = false, int packIndex = 0)
+    private static void Receive(Dex dex, string id, int grade = 1, bool hit = false)
     {
         // 지정 카드 한 장의 등록 처리
-        dex.Receive(packIndex, new OpenedCard(new CardCandidate(id, true), grade, hit), 1m, 0.5m);
+        dex.Receive(List((id, grade)), new OpenedCard(new CardCandidate(id, true), grade, hit));
     }
 
     [Test]
@@ -58,32 +63,17 @@ public class DexCompletionTests
     }
 
     [Test]
-    public void 다른_팩에서_얻은_카드도_완성에_포함한다()
+    public void 히트를_팔기만_하면_미완성이다()
     {
-        // 준비: 팩 1에서 A와 B 등록
-        var dex = new Dex();
-        Receive(dex, "A", packIndex: 1);
-        Receive(dex, "B", 2, packIndex: 1);
-        var cards = List(("A", 1), ("B", 2));
-        // 실행: 팩 0 수록 목록 판정
-        bool complete = dex.IsPackComplete(cards);
-        // 확인: 전역 도감 적용
-        Assert.That(complete, Is.True);
-    }
-
-    [Test]
-    public void 히트를_판매해도_팩_완성은_남는다()
-    {
-        // 준비: 일반 A와 히트 H
+        // 준비: 일반 A 등록
         var dex = new Dex();
         Receive(dex, "A");
-        Receive(dex, "H", 5, true);
         var cards = List(("A", 1), ("H", 5));
-        // 실행: 히트 판매 후 완성 판정
-        dex.TryResolveHit(false);
+        // 실행: 히트 판매 뒤 완성 판정
+        dex.AddToSellBasket(new OpenedCard(new CardCandidate("H", true), 5, true));
         bool complete = dex.IsPackComplete(cards);
-        // 확인: 판매 후에도 등록 유지
-        Assert.That((complete, dex.SellBasket[0].Card.Id), Is.EqualTo((true, "H")));
+        // 확인: 히트 칸이 빔
+        Assert.That(complete, Is.False);
     }
 
     [Test]
@@ -101,16 +91,19 @@ public class DexCompletionTests
     }
 
     [Test]
-    public void 히트_선택_대기_중에도_완성이다()
+    public void 등급마다_정한_칸만_채우면_남은_수록_카드가_있어도_완성이다()
     {
-        // 준비: 히트만 수록한 팩
+        // 준비: 1등급 3종 가운데 2칸, 5등급 2종 가운데 1칸
         var dex = new Dex();
-        var cards = List(("H", 5));
-        // 실행: 히트 수신 후 선택 전 완성 판정
-        Receive(dex, "H", 5, true);
-        bool complete = dex.IsPackComplete(cards);
-        // 확인: 즉시 등록에 따른 완성
-        Assert.That((complete, dex.PendingHit.HasValue), Is.EqualTo((true, true)));
+        var cards = List(new Dictionary<int, int> { [1] = 2, [5] = 1 }, ("A", 1), ("B", 1), ("C", 1), ("H", 5), ("J", 5));
+        Receive(dex, "A");
+        Receive(dex, "C");
+        bool before = dex.IsPackComplete(cards);
+        // 실행: 히트 칸까지 채우기
+        Receive(dex, "J", 5, true);
+        bool after = dex.IsPackComplete(cards);
+        // 확인: 마지막 칸에서 완성
+        Assert.That((before, after), Is.EqualTo((false, true)));
     }
 
     [Test]
@@ -171,7 +164,6 @@ public class DexCompletionTests
         bool before = dex.IsPackComplete(cards);
         // 실행: 등급 8 등록 후 재판정
         Receive(dex, "S", 8, true);
-        dex.TryResolveHit(true);
         bool after = dex.IsPackComplete(cards);
         // 확인: 마지막 등급 포함
         Assert.That((before, after), Is.EqualTo((false, true)));

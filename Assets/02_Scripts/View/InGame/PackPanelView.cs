@@ -146,8 +146,9 @@ public sealed class PackPanelView : MonoBehaviour
     private int DexPercent(Game game, int packIndex)
     {
         // 다 모았을 때만 100%가 되게 내림
-        var cards = _runner.Spec.Grades.SelectMany(row => game.Packs[packIndex].Cards.CardsOf(row.Grade)).ToList();
-        return cards.Count(card => game.Dex.IsRegistered(card.Id)) * 100 / cards.Count;
+        var cards = game.Packs[packIndex].Cards;
+        return _runner.Spec.Grades.Sum(row => game.Dex.RegisteredCount(cards, row.Grade)) * 100
+            / _runner.Spec.Grades.Sum(row => cards.DexCountOf(row.Grade));
     }
 
     private void ShowFever(int packIndex, bool isUnlocked, float seconds)

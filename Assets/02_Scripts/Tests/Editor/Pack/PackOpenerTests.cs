@@ -29,7 +29,7 @@ public class PackOpenerTests
         }
     }
 
-    // 레어 팩 슬롯 구성 (고정 1, 1, 1, 2 / 평소 3 / 히트 5 / 기본 0.03)
+    // 레어 팩 슬롯 구성 (앞 네 장 등급 표 1, 1, 1, 2 / 평소 3 / 히트 5 / 기본 0.03)
     private static PackSlots CreateRareSlots()
     {
         return new PackSlots(new[] { 1, 1, 1, 2 }, 3, 5, 0.03m);
@@ -45,10 +45,10 @@ public class PackOpenerTests
         return PackCardList.Draw(new PackSpec(countByGrade), pool, new SequenceRandom(0));
     }
 
-    // 고정 슬롯 index 모두 0, 히트 판정 roll, 마지막 index 0을 차례로 주는 난수
+    // 앞 네 장의 등급과 카드 index 모두 0, 히트 판정 roll, 마지막 index 0을 차례로 주는 난수
     private static SequenceRandom CreateRandom(int roll)
     {
-        return new SequenceRandom(0, 0, 0, 0, roll, 0);
+        return new SequenceRandom(0, 0, 0, 0, 0, 0, 0, 0, roll, 0);
     }
 
     [Test]
@@ -67,18 +67,17 @@ public class PackOpenerTests
     }
 
     [Test]
-    public void 레어_팩_hitChance_3퍼센트_roll_9999이면_Grade가_차례로_1_1_1_2_3이다()
+    public void 앞_네_장의_등급은_등급_표에서_난수로_고른다()
     {
-        // 준비: 레어 팩, 수록 목록, roll 9999
-        var slots = CreateRareSlots();
-        var cards = CreateRareCards();
-        var random = CreateRandom(9999);
+        // 준비: 1등급 6칸, 2등급 3칸, 3등급 1칸인 등급 표에서 5, 6, 8, 9번 칸
+        var slots = new PackSlots(new[] { 1, 1, 1, 1, 1, 1, 2, 2, 2, 3 }, 3, 5, 0.03m);
+        var random = new SequenceRandom(5, 0, 6, 0, 8, 0, 9, 0, 9999, 0);
 
         // 실행: 팩 열기
-        var opened = PackOpener.Open(slots, cards, 0.03m, random);
+        var opened = PackOpener.Open(slots, CreateRareCards(), 0.03m, random);
 
-        // 확인: 등급이 1, 1, 1, 2, 3
-        Assert.That(opened.Select(card => card.Grade).ToArray(), Is.EqualTo(new[] { 1, 1, 1, 2, 3 }));
+        // 확인: 칸 경계의 등급과 평소 3등급
+        Assert.That((string.Join(",", opened.Select(card => card.Grade)), random.MaxExclusives[0]), Is.EqualTo(("1,2,2,3,3", 10)));
     }
 
     [Test]
@@ -147,8 +146,8 @@ public class PackOpenerTests
         // 준비: 레어 팩, 수록 목록, 같은 숫자 목록을 주는 난수 두 개
         var slots = CreateRareSlots();
         var cards = CreateRareCards();
-        var randomA = new SequenceRandom(3, 1, 7, 2, 150, 1);
-        var randomB = new SequenceRandom(3, 1, 7, 2, 150, 1);
+        var randomA = new SequenceRandom(0, 3, 3, 1, 1, 7, 2, 2, 150, 1);
+        var randomB = new SequenceRandom(0, 3, 3, 1, 1, 7, 2, 2, 150, 1);
 
         // 실행: 두 번 열기
         var openedA = PackOpener.Open(slots, cards, 0.03m, randomA);
@@ -161,12 +160,12 @@ public class PackOpenerTests
     }
 
     [Test]
-    public void 레어_팩_난수_순서가_2_0_1_4_roll_9999_1이면_Card가_슬롯별_수록_목록_그_index다()
+    public void 난수는_등급과_카드_순서로_네_번_히트_판정_다섯째_카드에_쓴다()
     {
-        // 준비: 레어 팩, 수록 목록, 고정 슬롯 index 2, 0, 1, 4 / roll 9999 / 평소 index 1
+        // 준비: 레어 팩, 수록 목록, 등급 표 0~3번과 카드 index 2, 0, 1, 4 / roll 9999 / 평소 index 1
         var slots = CreateRareSlots();
         var cards = CreateRareCards();
-        var random = new SequenceRandom(2, 0, 1, 4, 9999, 1);
+        var random = new SequenceRandom(0, 2, 1, 0, 2, 1, 3, 4, 9999, 1);
         var expected = new[] { cards.CardsOf(1)[2], cards.CardsOf(1)[0], cards.CardsOf(1)[1], cards.CardsOf(2)[4], cards.CardsOf(3)[1] }.Select(card => card.Id).ToArray();
 
         // 실행: 팩 열기
@@ -182,8 +181,8 @@ public class PackOpenerTests
         // 준비: 레어 팩, 수록 목록, roll 9999와 roll 0 난수
         var slots = CreateRareSlots();
         var cards = CreateRareCards();
-        var missRandom = new SequenceRandom(7, 3, 5, 4, 9999, 2);
-        var hitRandom = new SequenceRandom(1, 6, 2, 3, 0, 1);
+        var missRandom = new SequenceRandom(0, 7, 1, 3, 2, 5, 3, 4, 9999, 2);
+        var hitRandom = new SequenceRandom(0, 1, 1, 6, 2, 2, 3, 3, 0, 1);
 
         // 실행: 미히트·히트로 한 번씩 열기
         var opened = PackOpener.Open(slots, cards, 0.03m, missRandom).Concat(PackOpener.Open(slots, cards, 0.03m, hitRandom)).ToList();
@@ -278,8 +277,8 @@ public class PackOpenerTests
         // 실행: 팩 열기
         PackOpener.Open(slots, cards, 0.03m, random);
 
-        // 확인: 5번째 난수 호출(히트 판정)의 maxExclusive가 10000
-        Assert.That(random.MaxExclusives[4], Is.EqualTo(PackOpener.HitRollResolution));
+        // 확인: 9번째 난수 호출(히트 판정)의 maxExclusive가 10000
+        Assert.That(random.MaxExclusives[8], Is.EqualTo(PackOpener.HitRollResolution));
     }
 
     [Test]
@@ -360,12 +359,12 @@ public class PackOpenerTests
     }
 
     [Test]
-    public void 고정_등급_2의_수록_카드가_없으면_ArgumentException이다()
+    public void 등급_표에서_고른_등급의_수록_카드가_없으면_ArgumentException이다()
     {
-        // 준비: 레어 팩, 2등급을 뺀 수록 목록, 난수
+        // 준비: 레어 팩, 2등급을 뺀 수록 목록, 첫 카드가 2등급인 난수
         var slots = CreateRareSlots();
         var cards = CreateRareCards(2);
-        var random = CreateRandom(9999);
+        var random = new SequenceRandom(3, 0, 0, 0, 0, 0, 0, 0, 9999, 0);
 
         // 실행: 팩 열기
         // 확인: ArgumentException

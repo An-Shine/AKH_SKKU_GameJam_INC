@@ -778,8 +778,8 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\uD788\uD2B8 \uCE74\uB4DC\uB97C \uBCF4\uAD00\uD558\uBA74 \uADF8 \uD329\uC758
-    \uD788\uD2B8 \uD655\uB960\uC774 \uC62C\uB77C\uC694"
+  m_text: "\uD329 \uB3C4\uAC10\uC744 \uC644\uC131\uD558\uBA74 \uBAA8\uB4E0 \uCE74\uB4DC\uB97C
+    \uB354 \uBE44\uC2F8\uAC8C \uD314 \uC218 \uC788\uC5B4\uC694"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: f572c36c8eaf4f14b984f9ed2b198ab0, type: 2}
   m_sharedMaterial: {fileID: 4343499165289914555, guid: f572c36c8eaf4f14b984f9ed2b198ab0, type: 2}

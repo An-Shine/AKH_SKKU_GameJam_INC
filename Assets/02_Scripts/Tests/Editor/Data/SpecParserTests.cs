@@ -6,11 +6,11 @@ public class SpecParserTests
 {
     // 기본값과 구분되도록 이름과 수치 하나씩을 바꾼 서버 응답
     private const string Packs = @"[
-        {""pack_order"":5,""fever_limit"":11,""name"":""서버 미스틱"",""fixed_grades"":[5,5,6,6],""normal_grade"":7,""hit_grade"":8,""base_hit_probability"":0.05000,""target_ratio"":1.190,""unlock_multiplier"":65.200,""grade_counts"":{""5"":6,""6"":5,""7"":3,""8"":2}},
-        {""pack_order"":1,""fever_limit"":10,""name"":""서버 레어"",""fixed_grades"":[1,1,1,2],""normal_grade"":3,""hit_grade"":5,""base_hit_probability"":0.03000,""target_ratio"":1.340,""unlock_multiplier"":null,""grade_counts"":{""1"":8,""2"":5,""3"":3,""5"":2}},
-        {""pack_order"":3,""fever_limit"":15,""name"":""서버 유니크"",""fixed_grades"":[3,3,4,4],""normal_grade"":5,""hit_grade"":7,""base_hit_probability"":0.02500,""target_ratio"":1.260,""unlock_multiplier"":22.700,""grade_counts"":{""3"":8,""4"":5,""5"":3,""7"":2}},
-        {""pack_order"":2,""fever_limit"":12,""name"":""서버 에픽"",""fixed_grades"":[2,2,3,3],""normal_grade"":4,""hit_grade"":6,""base_hit_probability"":0.03000,""target_ratio"":1.270,""unlock_multiplier"":12.500,""grade_counts"":{""2"":8,""3"":5,""4"":3,""6"":2}},
-        {""pack_order"":4,""fever_limit"":15,""name"":""서버 레전더리"",""fixed_grades"":[4,4,5,5],""normal_grade"":6,""hit_grade"":8,""base_hit_probability"":0.02000,""target_ratio"":1.230,""unlock_multiplier"":46.300,""grade_counts"":{""4"":8,""5"":5,""6"":3,""8"":2}}]";
+        {""pack_order"":5,""fever_limit"":11,""name"":""서버 미스틱"",""normal_grade"":7,""hit_grade"":8,""base_hit_probability"":0.05000,""target_ratio"":1.190,""unlock_multiplier"":65.200,""grade_counts"":{""5"":30,""6"":20,""7"":15,""8"":8}},
+        {""pack_order"":1,""fever_limit"":10,""name"":""서버 레어"",""normal_grade"":3,""hit_grade"":5,""base_hit_probability"":0.03000,""target_ratio"":1.340,""unlock_multiplier"":null,""grade_counts"":{""1"":20,""2"":15,""3"":10,""5"":5}},
+        {""pack_order"":3,""fever_limit"":15,""name"":""서버 유니크"",""normal_grade"":5,""hit_grade"":7,""base_hit_probability"":0.02500,""target_ratio"":1.260,""unlock_multiplier"":22.700,""grade_counts"":{""3"":20,""4"":15,""5"":10,""7"":5}},
+        {""pack_order"":2,""fever_limit"":12,""name"":""서버 에픽"",""normal_grade"":4,""hit_grade"":6,""base_hit_probability"":0.03000,""target_ratio"":1.270,""unlock_multiplier"":12.500,""grade_counts"":{""2"":20,""3"":15,""4"":10,""6"":5}},
+        {""pack_order"":4,""fever_limit"":15,""name"":""서버 레전더리"",""normal_grade"":6,""hit_grade"":8,""base_hit_probability"":0.02000,""target_ratio"":1.230,""unlock_multiplier"":46.300,""grade_counts"":{""4"":20,""5"":15,""6"":10,""8"":5}}]";
 
     private const string Grades = @"[
         {""grade"":1,""rarity"":""Common"",""label"":""C"",""display_color"":""회색"",""fixed_price"":0.11,""uses_market_price"":false,""base_market_price"":null},
@@ -25,15 +25,12 @@ public class SpecParserTests
     private const string Settings = @"[
         {""key"":""starting_money_multiplier"",""value"":5.0000},
         {""key"":""registration_bonus_rate"",""value"":0.5000},
-        {""key"":""hit_keep_probability_increment"",""value"":0.0100},
         {""key"":""hit_keep_probability_cap"",""value"":null},
         {""key"":""pack_completion_bonus_rate"",""value"":0.1000},
         {""key"":""sales_ending_multiplier"",""value"":83.0000},
         {""key"":""auto_process_unlock_pack_order"",""value"":3.0000},
         {""key"":""auto_process_speed"",""value"":1.5000},
         {""key"":""tutorial_hit_pack_order"",""value"":2.0000},
-        {""key"":""api_concurrency"",""value"":8.0000},
-        {""key"":""api_timeout_seconds"",""value"":5.0000},
         {""key"":""price_display_min_grade"",""value"":4.0000},
         {""key"":""save_min_interval_seconds"",""value"":5.0000},
         {""key"":""password_min_length"",""value"":6.0000},
@@ -83,7 +80,7 @@ public class SpecParserTests
     public void 에픽_팩의_슬롯과_비율이_표와_같다()
     {
         var epic = Parse().Packs[1];
-        Assert.That(epic.Slots.FixedGrades, Is.EqualTo(new[] { 2, 2, 3, 3 }));
+        Assert.That(epic.Slots.FrontGrades, Is.EqualTo(new[] { 2, 2, 2, 2, 2, 2, 3, 3, 3, 4 }));
         Assert.That(new[] { epic.Slots.NormalGrade, epic.Slots.HitGrade }, Is.EqualTo(new[] { 4, 6 }));
         Assert.That(new[] { epic.Slots.BaseHitChance, epic.TargetRatio, epic.UnlockMultiplier.Value }, Is.EqualTo(new[] { 0.03m, 1.27m, 12.5m }));
     }
@@ -106,7 +103,15 @@ public class SpecParserTests
     public void 에픽_팩의_등급별_수록_수가_표와_같다()
     {
         var counts = Parse().Packs[1].Cards.CardCountByGrade.OrderBy(pair => pair.Key).Select(pair => $"{pair.Key}:{pair.Value}");
-        Assert.That(counts, Is.EqualTo(new[] { "2:8", "3:5", "4:3", "6:2" }));
+        Assert.That(counts, Is.EqualTo(new[] { "2:20", "3:15", "4:10", "6:5" }));
+    }
+
+    [Test]
+    public void 도감_칸은_모든_팩이_낮은_등급부터_7_6_4_1이다()
+    {
+        var counts = Parse().Packs.Select(pack => string.Join(" ", Enumerable.Range(1, 8).Where(grade => pack.Cards.DexCountByGrade.ContainsKey(grade))
+            .Select(grade => $"{grade}:{pack.Cards.DexCountByGrade[grade]}")));
+        Assert.That(counts, Is.EqualTo(new[] { "1:7 2:6 3:4 5:1", "2:7 3:6 4:4 6:1", "3:7 4:6 5:4 7:1", "4:7 5:6 6:4 8:1", "5:7 6:6 7:4 8:1" }));
     }
 
     [Test]
@@ -142,12 +147,12 @@ public class SpecParserTests
     [TestCase(@"""base_hit_probability"":0.02500", @"""base_hit_probability"":-0.01")]
     [TestCase(@"""fever_limit"":12", @"""fever_limit"":0")]
     [TestCase(@"""target_ratio"":1.260", @"""target_ratio"":1")]
-    [TestCase(@"{""3"":8,""4"":5", @"{""3"":0,""4"":5")]
-    [TestCase(@"{""3"":8,""4"":5", @"{""3"":8,""9"":5,""4"":5")]
-    [TestCase(@"{""3"":8,""4"":5", @"{""3"":8.5,""4"":5")]
+    [TestCase(@"{""3"":20,""4"":15", @"{""3"":0,""4"":15")]
+    [TestCase(@"{""3"":20,""4"":15", @"{""3"":20,""9"":5,""4"":15")]
+    [TestCase(@"{""3"":20,""4"":15", @"{""3"":20.5,""4"":15")]
     [TestCase(@"""normal_grade"":5", @"""normal_grade"":6")]
-    [TestCase(@"[3,3,4,4]", "[3,3,4]")]
-    [TestCase(@"[3,3,4,4]", "null")]
+    [TestCase(@"{""3"":20,""4"":15", @"{""3"":8,""4"":5")]
+    [TestCase(@"{""3"":20,""4"":15,", @"{""3"":20,")]
     [TestCase(@"""unlock_multiplier"":22.700", @"""unlock_multiplier"":null")]
     [TestCase(@"""unlock_multiplier"":null", @"""unlock_multiplier"":3")]
     [TestCase(@"""pack_order"":4", @"""pack_order"":3")]
@@ -178,7 +183,6 @@ public class SpecParserTests
     [TestCase(@"""sales_ending_multiplier"",""value"":83.0000", @"""sales_ending_multiplier"",""value"":0")]
     [TestCase(@"""tutorial_hit_pack_order"",""value"":2.0000", @"""tutorial_hit_pack_order"",""value"":6")]
     [TestCase(@"""tutorial_hit_pack_order"",""value"":2.0000", @"""tutorial_hit_pack_order"",""value"":1.5")]
-    [TestCase(@"""api_concurrency"",""value"":8.0000", @"""api_concurrency"",""value"":0")]
     public void 설정_하나가_빠지거나_잘못되면_설정_표만_기본값이다(string from, string to)
     {
         Assert.That(UsesServer(Parse(settings: Replace(Settings, from, to))), Is.EqualTo(new[] { true, true, false, true }));

@@ -26,10 +26,7 @@ public sealed class GameRunner : MonoBehaviour
     private SaveTiming _saveTiming;
     private Func<UniTask> _retry;
 
-    // 로그인 화면에서 미리 받는 새 판, 없으면 null
-    private UniTask<NewGameData>? _preparedGame;
-
-    // 새 게임 준비의 진행, 로그인하는 동안에도 계속 갱신
+    // 새 게임 준비의 진행
     private LoadingProgress _newGameProgress;
     private bool _isStartingNewGame;
 
@@ -148,28 +145,24 @@ public sealed class GameRunner : MonoBehaviour
         return Screen == GameScreen.Playing && Finish(Game.TryStartNextPack(), null);
     }
 
-    public bool TryProcessNextCard()
+    // register: 도감에 등록하면 true, 판매 바구니에 넣으면 false
+    public bool TryProcessNextCard(bool register)
     {
         if (Screen != GameScreen.Playing)
         {
             return false;
         }
 
-        // 카드 한 장 분류, 이 카드로 팩을 완성했으면 완성 소리
+        // 카드 한 장 분류, 히트 카드는 바로 저장하고 이 카드로 팩 도감을 완성했으면 완성 소리
         var completedCount = CountCompleted();
-        var isDone = Finish(Game.TryProcessNextCard(), null);
+        var isHit = Game.IsBusy && Game.ActiveCards[Game.NextCardIndex].IsHit;
+        var isDone = Finish(Game.TryProcessNextCard(register), isHit ? SaveTrigger.HitResolved : (SaveTrigger?)null);
         if (Screen == GameScreen.Playing && CountCompleted() > completedCount)
         {
             SoundPlayer.Play(Sound.PackComplete);
         }
 
         return isDone;
-    }
-
-    public bool TryResolveHit(bool keep)
-    {
-        // 히트 카드를 보관하거나 판매하면 바로 저장
-        return Screen == GameScreen.Playing && Finish(Game.TryResolveHit(keep), SaveTrigger.HitResolved);
     }
 
     public decimal Settle()
@@ -196,7 +189,7 @@ public sealed class GameRunner : MonoBehaviour
 
     private int CountCompleted()
     {
-        // 수록 카드를 모두 등록한 팩 수
+        // 도감을 완성한 팩 수
         return Game.Packs.Count(pack => Game.Dex.IsPackComplete(pack.Cards));
     }
 
@@ -327,12 +320,8 @@ public sealed class GameRunner : MonoBehaviour
 
     private void ReportProgress(LoadingStep step, int count, int total)
     {
-        // 로그인 화면에서 미리 받는 동안에는 값만 갱신
         _newGameProgress = new LoadingProgress(step, count, total);
-        if (_isStartingNewGame)
-        {
-            Changed?.Invoke();
-        }
+        Changed?.Invoke();
     }
 
     private async UniTask ShowPlayingAsync()
@@ -355,8 +344,6 @@ public sealed class GameRunner : MonoBehaviour
         var result = await _auth.RefreshAsync(destroyCancellationToken);
         if (!result.IsSuccess)
         {
-            // 로그인하는 동안 새 판에 쓸 시세 받기
-            _preparedGame = PrepareGameAsync().Preserve();
             Show(GameScreen.Login, result.Message, true);
             return;
         }
@@ -430,28 +417,19 @@ public sealed class GameRunner : MonoBehaviour
 
     private async UniTask StartNewGameAsync()
     {
-        // 미리 받은 것이 있으면 한 번만 쓰고, 없거나 실패했으면 새로 받기
-        var prepared = _preparedGame;
-        _preparedGame = null;
+        // 빌드에 넣어 둔 카드 목록과 시세로 카드풀과 가격을 정하고 바로 저장
         Game = null;
         ClearResult = null;
         _isStartingNewGame = true;
-        if (!prepared.HasValue)
-        {
-            _newGameProgress = new LoadingProgress(LoadingStep.Prices, 0, 0);
-        }
-
+        _newGameProgress = new LoadingProgress(LoadingStep.Images, 0, 0);
         Show(GameScreen.Loading, null);
-        var data = prepared.HasValue ? await prepared.Value : null;
-        data ??= await PrepareGameAsync();
-        if (data == null)
+        if (!NewGameDraft.TryCreate(Spec, CardList.CandidatesByGrade, _random, out var draft))
         {
-            ShowRetry(StartNewGameAsync, "카드 시세를 받지 못했어요");
+            ShowRetry(StartNewGameAsync, LoadFailedMessage);
             return;
         }
 
-        // 시세로 가격을 정해 판을 완성하고 바로 저장
-        Game = data.Draft.Complete(data.PriceById);
+        Game = draft.Complete(CardPrices.ById);
         Save(SaveTrigger.NewGameStarted);
 
         // 첫 팩 이미지까지 기다리되, 느리면 먼저 시작하고 나머지는 플레이 중에 받기
@@ -460,20 +438,6 @@ public sealed class GameRunner : MonoBehaviour
         await UniTask.WhenAny(firstPack.Task,
             UniTask.Delay(TimeSpan.FromSeconds(FirstPackImageWaitSeconds), DelayType.Realtime, cancellationToken: destroyCancellationToken));
         await ShowPlayingAsync();
-    }
-
-    // 카드풀과 팩별 수록 카드를 정하고 시세 받기, 실패하면 null
-    private async UniTask<NewGameData> PrepareGameAsync()
-    {
-        // 빌드에 넣어 둔 등급별 후보로 수록 카드 뽑기
-        if (!NewGameDraft.TryCreate(Spec, CardList.CandidatesByGrade, _random, out var draft))
-        {
-            return null;
-        }
-
-        // 뽑힌 카드의 시세만 받기
-        return new NewGameData(draft, await new CardSource(Spec.Settings).LoadMarketPricesAsync(draft.CardIdsToPrice,
-            (count, total) => ReportProgress(LoadingStep.Prices, count, total), destroyCancellationToken));
     }
 
     private async UniTaskVoid PreloadImagesAsync(UniTaskCompletionSource firstPack = null)
@@ -550,21 +514,6 @@ public sealed class GameRunner : MonoBehaviour
         Game = null;
         ClearResult = null;
         Show(GameScreen.Login, null);
-    }
-
-    // 완성 전의 새 판과 카드 ID별 시세
-    private sealed class NewGameData
-    {
-        public NewGameData(NewGameDraft draft, IReadOnlyDictionary<string, decimal> priceById)
-        {
-            // 받은 값 저장
-            Draft = draft;
-            PriceById = priceById;
-        }
-
-        public NewGameDraft Draft { get; }
-
-        public IReadOnlyDictionary<string, decimal> PriceById { get; }
     }
 
     // Core에 넣는 난수

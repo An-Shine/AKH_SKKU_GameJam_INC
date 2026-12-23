@@ -3,7 +3,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-// 도감 한 칸, 등록한 카드는 그림으로 아직 얻지 못한 카드는 등급 색과 약자로 표시
+// 도감 한 칸, 등록한 카드는 그림으로 빈 칸은 등급 색과 약자로 표시
 public sealed class DexSlotView : MonoBehaviour
 {
     [SerializeField] private Image _frame;
@@ -14,8 +14,11 @@ public sealed class DexSlotView : MonoBehaviour
     [SerializeField] private Sprite _normalFrame;
     [SerializeField] private Sprite _hitFrame;
 
-    public void Show(CardCandidate card, GradeRow grade, bool isHit, bool isRegistered, Action onClick)
+    // card: 등록한 카드, 빈 칸이면 null
+    public void Show(CardCandidate? card, GradeRow grade, bool isHit, Action onClick)
     {
+        var isRegistered = card.HasValue;
+
         // 히트 등급은 등록 전부터 금색 테두리
         _frame.sprite = isHit ? _hitFrame : _normalFrame;
         _gradePlate.gameObject.SetActive(!isRegistered);
@@ -28,7 +31,7 @@ public sealed class DexSlotView : MonoBehaviour
         _face.gameObject.SetActive(isRegistered);
         if (isRegistered)
         {
-            _face.Show(card, grade, true, false);
+            _face.Show(card.Value, grade, true, false);
             _button.onClick.AddListener(() => onClick());
         }
     }

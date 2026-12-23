@@ -15,7 +15,6 @@ public sealed class Game
     private readonly IRandomSource _random;
     private readonly decimal _registrationBonusRate;
     private readonly decimal _completionBonusPerPack;
-    private readonly decimal _keptHitWeight;
     private readonly int _tutorialHitPackIndex;
     private readonly decimal _salesEndingAmount;
     private readonly int _autoProcessPackIndex;
@@ -24,10 +23,10 @@ public sealed class Game
 
     public Game(IReadOnlyList<GamePack> packs, IReadOnlyDictionary<string, decimal> cardValues,
         decimal startingMoney, decimal registrationBonusRate, decimal completionBonusPerPack,
-        decimal keptHitWeight, int tutorialHitPackIndex, IRandomSource random,
+        int tutorialHitPackIndex, IRandomSource random,
         decimal salesEndingAmount, int autoProcessPackIndex)
         : this(packs, cardValues, startingMoney, registrationBonusRate, completionBonusPerPack,
-            keptHitWeight, tutorialHitPackIndex, random)
+            tutorialHitPackIndex, random)
     {
         // 기존 판 조립 뒤 진행 설정을 별도 규칙에 연결
         if (autoProcessPackIndex < 0 || autoProcessPackIndex >= _packs.Length)
@@ -46,7 +45,7 @@ public sealed class Game
 
     public Game(IReadOnlyList<GamePack> packs, IReadOnlyDictionary<string, decimal> cardValues,
         decimal startingMoney, decimal registrationBonusRate, decimal completionBonusPerPack,
-        decimal keptHitWeight, int tutorialHitPackIndex, IRandomSource random)
+        int tutorialHitPackIndex, IRandomSource random)
     {
         // 필수 데이터와 설정 범위 검사
         if (packs == null)
@@ -69,10 +68,6 @@ public sealed class Game
         if (completionBonusPerPack < 0m)
         {
             throw new ArgumentOutOfRangeException(nameof(completionBonusPerPack));
-        }
-        if (keptHitWeight < 0m)
-        {
-            throw new ArgumentOutOfRangeException(nameof(keptHitWeight));
         }
         if (tutorialHitPackIndex < 0 || tutorialHitPackIndex >= packs.Count)
         {
@@ -110,7 +105,6 @@ public sealed class Game
         _economy = new Economy(startingMoney, _packs.Select(pack => pack.Price).ToArray());
         _registrationBonusRate = registrationBonusRate;
         _completionBonusPerPack = completionBonusPerPack;
-        _keptHitWeight = keptHitWeight;
         _tutorialHitPackIndex = tutorialHitPackIndex;
     }
 
@@ -133,7 +127,6 @@ public sealed class Game
             CardValues = new Dictionary<string, decimal>(_cardValues),
             RegistrationBonusRate = _registrationBonusRate,
             CompletionBonusPerPack = _completionBonusPerPack,
-            KeptHitWeight = _keptHitWeight,
             SalesEndingAmount = _salesEndingAmount,
             TutorialHitPackIndex = _tutorialHitPackIndex,
             AutoProcessPackIndex = _autoProcessPackIndex,
@@ -143,7 +136,6 @@ public sealed class Game
             Reservations = Reservations.ToList(),
             RegisteredIds = Dex.RegisteredIds.ToList(),
             SellBasket = Dex.SellBasket.Select(ToOpenedCardSave).ToList(),
-            KeptHitCounts = Enumerable.Range(0, _packs.Length).Select(Dex.KeptCount).ToList(),
             FeverCounts = _feverCounts.ToList(),
             TutorialHitUsed = TutorialHitUsed,
             BestCard = BestCard is BestCard best
@@ -157,9 +149,7 @@ public sealed class Game
             ActivePackIndex = ActivePackIndex,
             ActiveCards = ActiveCards.Select(ToOpenedCardSave).ToList(),
             NextCardIndex = NextCardIndex,
-            HitPending = Dex.PendingHit.HasValue,
-            SalesEndingAchieved = Progress.SalesEndingAchieved,
-            DexEndingAchieved = Progress.DexEndingAchieved
+            SalesEndingAchieved = Progress.SalesEndingAchieved
         };
     }
 
@@ -170,7 +160,7 @@ public sealed class Game
         {
             Price = pack.Price.Price,
             UnlockCost = pack.Price.UnlockCost,
-            FixedGrades = pack.Slots.FixedGrades.ToList(),
+            FrontGrades = pack.Slots.FrontGrades.ToList(),
             NormalGrade = pack.Slots.NormalGrade,
             HitGrade = pack.Slots.HitGrade,
             BaseHitChance = pack.Slots.BaseHitChance,
@@ -179,7 +169,8 @@ public sealed class Game
                 .Where(entry => entry.Cards.Count > 0)
                 .ToDictionary(
                     entry => entry.Grade,
-                    entry => entry.Cards.Select(ToCardSave).ToList())
+                    entry => entry.Cards.Select(ToCardSave).ToList()),
+            DexCountByGrade = pack.Cards.DexCountByGrade?.ToDictionary(pair => pair.Key, pair => pair.Value)
         };
     }
 
@@ -220,7 +211,7 @@ public sealed class Game
 
         // 저장된 구성과 보유금으로 뽑기 없이 판 조립
         game = new Game(save.Packs.Select((pack, index) => ToGamePack(pack, feverLimits?.ElementAtOrDefault(index) ?? 0)).ToArray(), save.CardValues, save.Money,
-            save.RegistrationBonusRate, save.CompletionBonusPerPack, save.KeptHitWeight, save.TutorialHitPackIndex,
+            save.RegistrationBonusRate, save.CompletionBonusPerPack, save.TutorialHitPackIndex,
             random, save.SalesEndingAmount, save.AutoProcessPackIndex);
 
         // 처리 중인 팩과 뽑힌 카드 및 처리한 장수 되돌리기
@@ -228,14 +219,10 @@ public sealed class Game
         game.ActiveCards = Array.AsReadOnly(save.ActiveCards.Select(ToOpenedCard).ToArray());
         game.NextCardIndex = save.NextCardIndex;
 
-        // 히트 대기면 마지막으로 처리한 카드를 대기 카드로 선택
-        var pendingHit = save.HitPending ? game.ActiveCards[save.NextCardIndex - 1] : (OpenedCard?)null;
-
         // 저장된 진행 상태 되돌리기
         game._economy.Restore(save.TotalSales, save.IncomeRemainderSeconds, save.Reservations);
-        game.Dex.Restore(save.RegisteredIds, save.SellBasket.Select(ToOpenedCard).ToArray(), save.KeptHitCounts,
-            pendingHit, save.ActivePackIndex.GetValueOrDefault());
-        game.Progress.Restore(save.SalesEndingAchieved, save.DexEndingAchieved);
+        game.Dex.Restore(save.RegisteredIds, save.SellBasket.Select(ToOpenedCard).ToArray());
+        game.Progress.Restore(save.SalesEndingAchieved);
         game.TutorialHitUsed = save.TutorialHitUsed;
 
         // 게이지는 지금 천장까지만 되돌리고, 게이지가 없던 세이브는 0부터 시작
@@ -285,12 +272,14 @@ public sealed class Game
     {
         // 수록 목록과 슬롯 및 가격이 팩 생성자의 허용 범위인지 검사
         return pack != null
-            && pack.FixedGrades != null
+            && pack.FrontGrades != null
+            && pack.FrontGrades.Count > 0
             && pack.CardsByGrade != null
             && pack.CardsByGrade.All(pair => pair.Key >= 1 && pair.Key <= MaxGrade && pair.Value != null
                 && pair.Value.All(card => card != null && !string.IsNullOrEmpty(card.Id)))
-            && pack.FixedGrades.Count == CardsPerPack - 1
-            && pack.FixedGrades.Append(pack.NormalGrade).Append(pack.HitGrade)
+            && (pack.DexCountByGrade == null || pack.DexCountByGrade.All(pair => pair.Value >= 0
+                && pair.Value <= (pack.CardsByGrade.TryGetValue(pair.Key, out var listed) ? listed.Count : 0)))
+            && pack.FrontGrades.Append(pack.NormalGrade).Append(pack.HitGrade)
                 .All(grade => pack.CardsByGrade.TryGetValue(grade, out var cards) && cards.Count > 0)
             && pack.BaseHitChance >= 0m && pack.BaseHitChance <= 1m
             && pack.Price > 0m
@@ -302,7 +291,6 @@ public sealed class Game
         // 규칙 값이 판 생성자의 허용 범위인지 검사
         return save.RegistrationBonusRate >= 0m && save.RegistrationBonusRate <= 1m
             && save.CompletionBonusPerPack >= 0m
-            && save.KeptHitWeight >= 0m
             && save.SalesEndingAmount > 0m
             && IsPackIndex(save, save.TutorialHitPackIndex)
             && IsPackIndex(save, save.AutoProcessPackIndex);
@@ -310,15 +298,12 @@ public sealed class Game
 
     private static bool HasValidProgress(GameSave save)
     {
-        // 돈과 예약 및 보관 수의 범위, 도감과 바구니 및 최고 카드의 수록 여부 검사
+        // 돈과 예약의 범위, 도감과 바구니 및 최고 카드의 수록 여부 검사
         return save.Money >= 0m
             && save.TotalSales >= 0m
             && save.IncomeRemainderSeconds >= 0m
             && save.Reservations != null
             && save.Reservations.All(packIndex => IsPackIndex(save, packIndex))
-            && save.KeptHitCounts != null
-            && save.KeptHitCounts.Count == save.Packs.Count
-            && save.KeptHitCounts.All(count => count >= 0)
             && (save.FeverCounts == null
                 || (save.FeverCounts.Count == save.Packs.Count && save.FeverCounts.All(count => count >= 0)))
             && save.RegisteredIds != null
@@ -337,21 +322,17 @@ public sealed class Game
             && save.ActiveCards.All(card => card != null && IsListed(save.Packs, card.Card, card.Grade))
             && (save.ActivePackIndex is int packIndex
                 ? IsValidProcessing(save, packIndex)
-                : !save.HitPending && save.NextCardIndex == save.ActiveCards.Count);
+                : save.NextCardIndex == save.ActiveCards.Count);
     }
 
     private static bool IsValidProcessing(GameSave save, int packIndex)
     {
-        // 처리 중인 팩의 5장과 처리한 장수 범위 검사
-        // 히트 대기면 마지막으로 처리한 카드가 히트, 아니면 남은 카드가 있어야 함
+        // 처리 중인 팩의 5장과 아직 남은 카드가 있는지 검사
         return IsPackIndex(save, packIndex)
             && save.ActiveCards.Count == CardsPerPack
             && save.ActiveCards.All(card => IsListed(new[] { save.Packs[packIndex] }, card.Card, card.Grade))
             && save.NextCardIndex >= 0
-            && save.NextCardIndex <= CardsPerPack
-            && (save.HitPending
-                ? save.NextCardIndex > 0 && save.ActiveCards[save.NextCardIndex - 1].IsHit
-                : save.NextCardIndex < CardsPerPack);
+            && save.NextCardIndex < CardsPerPack;
     }
 
     private static bool IsPackIndex(GameSave save, int packIndex)
@@ -384,8 +365,8 @@ public sealed class Game
         // 저장된 카드로 수록 목록을 만들고 슬롯과 가격 연결
         var cards = PackCardList.Restore(pack.CardsByGrade.ToDictionary(
             pair => pair.Key,
-            pair => (IReadOnlyList<CardCandidate>)pair.Value.Select(ToCandidate).ToArray()));
-        var slots = new PackSlots(pack.FixedGrades, pack.NormalGrade, pack.HitGrade, pack.BaseHitChance, feverLimit);
+            pair => (IReadOnlyList<CardCandidate>)pair.Value.Select(ToCandidate).ToArray()), pack.DexCountByGrade);
+        var slots = new PackSlots(pack.FrontGrades, pack.NormalGrade, pack.HitGrade, pack.BaseHitChance, feverLimit);
         return new GamePack(slots, cards, new PackPrice(pack.Price, pack.UnlockCost));
     }
 
@@ -415,12 +396,8 @@ public sealed class Game
 
     public decimal HitChance(int packIndex)
     {
-        // 게이지가 가득 차면 확정, 아니면 보관 가중치를 더한 지금 히트 확률
-        if (IsFeverFull(packIndex))
-        {
-            return 1m;
-        }
-        return PackHitChance.Current(_packs[packIndex].Slots.BaseHitChance, Dex.KeptCount(packIndex), _keptHitWeight, 0m);
+        // 게이지가 가득 차면 확정, 아니면 기본 히트 확률
+        return IsFeverFull(packIndex) ? 1m : _packs[packIndex].Slots.BaseHitChance;
     }
 
     // 히트가 연속으로 안 나온 팩 수, 천장까지만 셈
@@ -482,14 +459,14 @@ public sealed class Game
 
     public bool TryStartNextPack()
     {
-        // 현재 분류와 히트 선택이 끝나기 전 다음 개봉 중단
+        // 현재 팩의 분류가 끝나기 전 다음 개봉 중단
         var reservations = _economy.Reservations;
-        if (!CanPlay || IsBusy || Dex.PendingHit.HasValue || reservations.Count == 0)
+        if (!CanPlay || IsBusy || reservations.Count == 0)
         {
             return false;
         }
 
-        // 보관 가중치와 게이지 및 튜토리얼 확정을 기존 개봉 규칙에 전달
+        // 게이지와 튜토리얼 확정을 기존 개봉 규칙에 전달
         int packIndex = reservations[0];
         var pack = _packs[packIndex];
         var opened = PackOpener.Open(pack.Slots, pack.Cards, HitChance(packIndex), _random, packIndex, _tutorialHitPackIndex, TutorialHitUsed, out bool consumed);
@@ -507,39 +484,38 @@ public sealed class Game
         return true;
     }
 
-    public bool TryProcessNextCard()
+    // 다음 카드를 도감에 등록할 수 있는지 여부, 이미 있거나 그 등급 칸이 꽉 찼으면 판매만 가능
+    public bool CanRegisterNextCard => IsBusy && Dex.CanRegister(_packs[ActivePackIndex.Value].Cards, ActiveCards[NextCardIndex]);
+
+    // register: 도감에 등록하면 true, 판매 바구니에 넣으면 false
+    public bool TryProcessNextCard(bool register)
     {
-        // 대기 히트 또는 처리할 카드가 없으면 입력 중단
-        if (!IsBusy || Dex.PendingHit.HasValue || NextCardIndex >= ActiveCards.Count)
+        // 처리할 카드가 없거나 등록할 수 없는 카드면 상태 변경 없이 중단
+        if (!IsBusy || (register && !CanRegisterNextCard))
         {
             return false;
         }
 
-        // 등록 상태 변경 전 신규 일반 카드의 보너스 수용 범위 검사
+        // 등록 보너스는 보유금에만 반영, 금액 범위를 넘으면 등록 전에 실패
         var card = ActiveCards[NextCardIndex];
-        if (!card.IsHit && !Dex.IsRegistered(card.Card.Id))
+        if (register)
         {
-            _ = Money + _cardValues[card.Card.Id] * _registrationBonusRate;
+            _economy.AddRegistrationBonus(_cardValues[card.Card.Id] * _registrationBonusRate);
+            Dex.Register(_packs[ActivePackIndex.Value].Cards, card);
+        }
+        else
+        {
+            Dex.AddToSellBasket(card);
         }
 
-        // 한 장 분류 결과의 등록 보너스만 보유금 반영
-        decimal bonus = Dex.Receive(ActivePackIndex.Value, card, _cardValues[card.Card.Id], _registrationBonusRate);
-        _economy.AddRegistrationBonus(bonus);
+        // 마지막 카드까지 끝나면 게이지를 세고 다음 예약 시작 허용
         NextCardIndex++;
         CountFever(card.IsHit);
-        FinishPackIfReady();
-        EvaluateProgress();
-        return true;
-    }
-
-    public bool TryResolveHit(bool keep)
-    {
-        // 현재 팩의 히트 선택을 한 번만 처리
-        if (!IsBusy || !Dex.TryResolveHit(keep))
+        if (NextCardIndex == ActiveCards.Count)
         {
-            return false;
+            ActivePackIndex = null;
         }
-        FinishPackIfReady();
+
         EvaluateProgress();
         return true;
     }
@@ -560,9 +536,8 @@ public sealed class Game
 
     private void EvaluateProgress()
     {
-        // 엔딩 달성 기록과 현재 팩 및 히트 선택의 유휴 여부 전달
-        Progress?.Evaluate(TotalSales, _packCards.All(cards => Dex.IsPackComplete(cards)),
-            !IsBusy && !Dex.PendingHit.HasValue);
+        // 판매 목표 달성과 현재 팩의 처리 완료 여부 전달
+        Progress?.Evaluate(TotalSales, !IsBusy);
     }
 
     private void CountFever(bool isHit)
@@ -572,15 +547,6 @@ public sealed class Game
         {
             int packIndex = ActivePackIndex.Value;
             _feverCounts[packIndex] = isHit ? 0 : Math.Min(_feverCounts[packIndex] + 1, _packs[packIndex].Slots.FeverLimit);
-        }
-    }
-
-    private void FinishPackIfReady()
-    {
-        // 마지막 카드와 히트 선택까지 끝나면 다음 예약 시작 허용
-        if (NextCardIndex == ActiveCards.Count && !Dex.PendingHit.HasValue)
-        {
-            ActivePackIndex = null;
         }
     }
 }

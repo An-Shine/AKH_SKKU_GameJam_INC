@@ -38,7 +38,7 @@ public class GameSaveTests
 
     private static GamePack CreatePack(PackCardList cards, decimal price, decimal? unlockCost)
     {
-        // 고정 1·1·2·3, 평소 4, 히트 6, 기본 히트 확률 0.03
+        // 앞 네 장 등급 표 1·1·2·3, 평소 4, 히트 6, 기본 히트 확률 0.03
         return new GamePack(new PackSlots(new[] { 1, 1, 2, 3 }, 4, 6, 0.03m), cards, new PackPrice(price, unlockCost));
     }
 
@@ -85,9 +85,9 @@ public class GameSaveTests
 
     private static Game CreateGame(GamePack[] packs = null, int autoProcessPackIndex = 2, decimal fifthGradeValue = 2.37m)
     {
-        // 등록 0.5, 완성 0.1, 보관 가중치 0.01, 튜토리얼 1번, 판매 엔딩 100
+        // 등록 0.5, 완성 0.1, 튜토리얼 1번, 판매 엔딩 100
         packs ??= CreateThreePacks();
-        return new Game(packs, CreateCardValues(packs, fifthGradeValue), 5m, 0.5m, 0.1m, 0.01m, 1,
+        return new Game(packs, CreateCardValues(packs, fifthGradeValue), 5m, 0.5m, 0.1m, 1,
             new CountingRandom(), 100m, autoProcessPackIndex);
     }
 
@@ -170,16 +170,16 @@ public class GameSaveTests
     }
 
     [Test]
-    public void 고정_슬롯이_1_1_2_3이면_왕복해도_같다()
+    public void 앞_네_장의_등급_표가_1_1_2_3이면_왕복해도_같다()
     {
-        // 준비: 고정 슬롯 1·1·2·3
+        // 준비: 등급 표 1·1·2·3
         var game = CreateGame();
 
         // 실행: 저장하고 복원
         var restored = RoundTrip(game);
 
         // 확인: 같은 등급과 순서
-        Assert.That(restored.Packs[0].Slots.FixedGrades, Is.EqualTo(new[] { 1, 1, 2, 3 }));
+        Assert.That(restored.Packs[0].Slots.FrontGrades, Is.EqualTo(new[] { 1, 1, 2, 3 }));
     }
 
     [Test]
@@ -214,8 +214,8 @@ public class GameSaveTests
         // 준비: 복원한 판에서 5등급 카드만 두 번 받아 바구니에 1장
         var restored = RoundTrip(CreateGame(fifthGradeValue: 2.37m));
         var card = new OpenedCard(new CardCandidate("A-g5", true), 5, false);
-        restored.Dex.Receive(0, card, 2.37m, 0.5m);
-        restored.Dex.Receive(0, card, 2.37m, 0.5m);
+        restored.Dex.Receive(restored.Packs[0].Cards, card);
+        restored.Dex.Receive(restored.Packs[0].Cards, card);
 
         // 실행: 정산
         decimal amount = restored.Settle();
@@ -242,16 +242,6 @@ public class GameSaveTests
 
         // 확인: 두 값 모두 0.1
         Assert.That(saved, Is.EqualTo((0.1m, 0.1m)));
-    }
-
-    [Test]
-    public void 보관_가중치가_0점01이면_왕복_뒤_다시_저장해도_0점01이다()
-    {
-        // 준비 및 실행: 보관 가중치 0.01인 판을 저장, 복원, 다시 저장
-        var saved = SaveTwice(save => save.KeptHitWeight);
-
-        // 확인: 두 값 모두 0.01
-        Assert.That(saved, Is.EqualTo((0.01m, 0.01m)));
     }
 
     [Test]
@@ -328,6 +318,20 @@ public class GameSaveTests
     }
 
     [Test]
+    public void 등급별_도감_칸_수는_왕복해도_같다()
+    {
+        // 준비: 1등급 3종 가운데 2칸, 6등급 1칸인 0번 팩
+        var packs = CreateThreePacks();
+        packs[0] = CreatePack(PackCardList.Restore(CreateCardsByGrade("A", Cards("A1", "A2", "A3")), new Dictionary<int, int> { [1] = 2, [6] = 1 }), 1.00m, null);
+
+        // 실행: 저장하고 복원
+        var cards = RoundTrip(CreateGame(packs)).Packs[0].Cards;
+
+        // 확인: 정한 등급만 칸이 있음
+        Assert.That(new[] { 1, 2, 6 }.Select(cards.DexCountOf), Is.EqualTo(new[] { 2, 0, 1 }));
+    }
+
+    [Test]
     public void 등급_7을_수록하지_않은_팩을_왕복하면_7등급은_0장이다()
     {
         // 준비: 1~6등급만 수록한 팩
@@ -347,12 +351,12 @@ public class GameSaveTests
         var game = CreateGame();
         var save = game.ToSave();
 
-        // 실행: 저장 데이터의 0번 팩 1등급 목록과 고정 슬롯 비우기
+        // 실행: 저장 데이터의 0번 팩 1등급 목록과 등급 표 비우기
         save.Packs[0].CardsByGrade[1].Clear();
-        save.Packs[0].FixedGrades.Clear();
+        save.Packs[0].FrontGrades.Clear();
 
-        // 확인: 원래 판의 1등급 3장과 고정 슬롯 4개 유지
-        Assert.That((game.Packs[0].Cards.CardsOf(1).Count, game.Packs[0].Slots.FixedGrades.Count), Is.EqualTo((3, 4)));
+        // 확인: 원래 판의 1등급 3장과 등급 표 4칸 유지
+        Assert.That((game.Packs[0].Cards.CardsOf(1).Count, game.Packs[0].Slots.FrontGrades.Count), Is.EqualTo((3, 4)));
     }
 
     [Test]
@@ -408,7 +412,7 @@ public class GameSaveTests
     {
         // 준비: 판매 엔딩 금액과 자동 처리 팩을 받지 않는 생성자로 만든 판
         var packs = CreateThreePacks();
-        var game = new Game(packs, CreateCardValues(packs, 2.37m), 5m, 0.5m, 0.1m, 0.01m, 1, new CountingRandom());
+        var game = new Game(packs, CreateCardValues(packs, 2.37m), 5m, 0.5m, 0.1m, 1, new CountingRandom());
 
         // 실행 및 확인: 저장 거부
         Assert.Throws<InvalidOperationException>(() => game.ToSave());

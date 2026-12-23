@@ -3,7 +3,6 @@ public sealed class SettingsSpec
 {
     public decimal StartingMoneyMultiplier { get; set; }
     public decimal RegistrationBonusRate { get; set; }
-    public decimal KeptHitWeight { get; set; }
     public decimal CompletionBonusPerPack { get; set; }
     public decimal SalesEndingMultiplier { get; set; }
 
@@ -12,8 +11,6 @@ public sealed class SettingsSpec
     public int TutorialHitPackIndex { get; set; }
 
     public decimal AutoProcessSpeed { get; set; }
-    public int ApiConcurrency { get; set; }
-    public decimal ApiTimeoutSeconds { get; set; }
     public int PriceDisplayMinGrade { get; set; }
     public decimal SaveMinIntervalSeconds { get; set; }
     public int PasswordMinLength { get; set; }

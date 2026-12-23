@@ -9,10 +9,12 @@ public class GameSaveValidationTests
     // 히트 판정에는 9999, 카드 고르기에는 0을 주는 가짜 난수
     private sealed class FakeRandom : IRandomSource
     {
+        private int _front;
+
         public int Next(int maxExclusive)
         {
-            // 히트 판정 해상도로 두 용도 구분
-            return maxExclusive == PackOpener.HitRollResolution ? 9999 : 0;
+            // 히트 판정 해상도로 구분하고 등급 표 네 칸은 차례로 고르기
+            return maxExclusive == PackOpener.HitRollResolution ? 9999 : maxExclusive == 4 ? _front++ % 4 : 0;
         }
     }
 
@@ -45,8 +47,8 @@ public class GameSaveValidationTests
             .SelectMany(grade => pack.Cards.CardsOf(grade).Select(card => (card.Id, Grade: grade))))
             .ToDictionary(card => card.Id, card => card.Grade == 6 ? sixthGradeValue : 1m);
 
-        // 등록 0.5, 완성 0.1, 보관 가중치 0.01, 튜토리얼 1번, 자동 처리 마지막 팩
-        return new Game(packs, values, startingMoney, 0.5m, 0.1m, 0.01m, 1, new FakeRandom(), salesEndingAmount, packCount - 1);
+        // 등록 0.5, 완성 0.1, 튜토리얼 1번, 자동 처리 마지막 팩
+        return new Game(packs, values, startingMoney, 0.5m, 0.1m, 1, new FakeRandom(), salesEndingAmount, packCount - 1);
     }
 
     private static void Process(Game game, int count)
@@ -54,7 +56,7 @@ public class GameSaveValidationTests
         // 정한 횟수만큼 카드 처리
         for (int index = 0; index < count; index++)
         {
-            game.TryProcessNextCard();
+            game.ProcessNext();
         }
     }
 
@@ -69,13 +71,13 @@ public class GameSaveValidationTests
         return game.ToSave();
     }
 
-    private static GameSave CreatePendingHitSave()
+    private static GameSave CreateHitLeftSave()
     {
-        // 1번 팩의 5장을 처리해 튜토리얼 히트 B-g6 선택 대기
+        // 1번 팩의 4장을 처리해 튜토리얼 히트 B-g6만 남김
         var game = CreateGame();
         game.TryBuy(1);
         game.TryStartNextPack();
-        Process(game, 5);
+        Process(game, 4);
         return game.ToSave();
     }
 
@@ -87,12 +89,11 @@ public class GameSaveValidationTests
 
     private static Game CreateClearedGame()
     {
-        // B-g6을 보관하고 B1 1장을 정산해 판매 목표 1.00으로 클리어
+        // 5장을 처리하고 B1 1장을 정산해 판매 목표 1.00으로 클리어
         var game = CreateGame(sixthGradeValue: 9m, salesEndingAmount: 1.00m);
         game.TryBuy(1);
         game.TryStartNextPack();
         Process(game, 5);
-        game.TryResolveHit(true);
         game.Settle();
         return game;
     }
@@ -192,7 +193,7 @@ public class GameSaveValidationTests
     }
 
     [Test]
-    public void 새_판을_저장하면_버전은_1이다()
+    public void 새_판을_저장하면_버전은_2다()
     {
         // 준비: 새 판
         var game = CreateGame();
@@ -200,8 +201,8 @@ public class GameSaveValidationTests
         // 실행: 저장
         var save = game.ToSave();
 
-        // 확인: 버전 1
-        Assert.That(save.Version, Is.EqualTo(1));
+        // 확인: 버전 2
+        Assert.That(save.Version, Is.EqualTo(2));
     }
 
     [Test]
@@ -218,7 +219,7 @@ public class GameSaveValidationTests
     }
 
     [Test]
-    public void 판매_엔딩으로_클리어한_판을_저장하면_판매_엔딩만_true다()
+    public void 클리어한_판을_저장하면_판매_엔딩_기록은_true다()
     {
         // 준비: 클리어한 판
         var game = CreateClearedGame();
@@ -226,8 +227,8 @@ public class GameSaveValidationTests
         // 실행: 저장
         var save = game.ToSave();
 
-        // 확인: 판매 엔딩만 달성
-        Assert.That((save.SalesEndingAchieved, save.DexEndingAchieved), Is.EqualTo((true, false)));
+        // 확인: 판매 엔딩 달성
+        Assert.That(save.SalesEndingAchieved, Is.EqualTo(true));
     }
 
     [Test]
@@ -539,53 +540,11 @@ public class GameSaveValidationTests
     }
 
     [Test]
-    public void 처리_중인_팩_없이_히트_대기만_있으면_복원에_실패한다()
+    public void 다섯_장을_다_처리했는데_처리_중이면_복원에_실패한다()
     {
-        // 준비: 히트 대기 데이터에서 처리 중인 팩 제거
-        var save = CreatePendingHitSave();
-        save.ActivePackIndex = null;
-
-        // 실행: 복원
-        bool restored = TryRestore(save);
-
-        // 확인: 복원 실패
-        Assert.That(restored, Is.EqualTo(false));
-    }
-
-    [Test]
-    public void 히트_대기인데_처리한_장수가_0이면_복원에_실패한다()
-    {
-        // 준비: 히트 대기 데이터에서 처리한 장수를 0으로 변경
-        var save = CreatePendingHitSave();
-        save.NextCardIndex = 0;
-
-        // 실행: 복원
-        bool restored = TryRestore(save);
-
-        // 확인: 복원 실패
-        Assert.That(restored, Is.EqualTo(false));
-    }
-
-    [Test]
-    public void 히트_대기인데_마지막으로_처리한_카드가_일반_카드면_복원에_실패한다()
-    {
-        // 준비: 기본 데이터에서 히트 대기로 변경
+        // 준비: 기본 데이터에서 처리한 장수를 5로 변경
         var save = CreateBasicSave();
-        save.HitPending = true;
-
-        // 실행: 복원
-        bool restored = TryRestore(save);
-
-        // 확인: 복원 실패
-        Assert.That(restored, Is.EqualTo(false));
-    }
-
-    [Test]
-    public void 다섯_장을_다_처리했는데_히트_대기_없이_처리_중이면_복원에_실패한다()
-    {
-        // 준비: 히트 대기 데이터에서 히트 대기 해제
-        var save = CreatePendingHitSave();
-        save.HitPending = false;
+        save.NextCardIndex = 5;
 
         // 실행: 복원
         bool restored = TryRestore(save);
@@ -729,7 +688,6 @@ public class GameSaveValidationTests
             save => save.Reservations = null,
             save => save.RegisteredIds = null,
             save => save.SellBasket = null,
-            save => save.KeptHitCounts = null,
             save => save.ActiveCards = null
         };
 
@@ -737,7 +695,7 @@ public class GameSaveValidationTests
         var results = TryRestoreEach(CreateBasicSave, edits);
 
         // 확인: 모두 복원 실패
-        Assert.That(results, Is.EqualTo(new[] { false, false, false, false, false }));
+        Assert.That(results, Is.EqualTo(new[] { false, false, false, false }));
     }
 
     [Test]
@@ -784,7 +742,8 @@ public class GameSaveValidationTests
         // 준비: 기본 데이터에서 0번 팩 구성의 값 하나씩 제거
         var edits = new Action<GameSave>[]
         {
-            save => save.Packs[0].FixedGrades = null,
+            save => save.Packs[0].FrontGrades = null,
+            save => save.Packs[0].FrontGrades.Clear(),
             save => save.Packs[0].CardsByGrade = null,
             save => save.Packs[0].CardsByGrade[1] = null,
             save => save.Packs[0].CardsByGrade[1][0] = null,
@@ -795,31 +754,32 @@ public class GameSaveValidationTests
         var results = TryRestoreEach(CreateBasicSave, edits);
 
         // 확인: 모두 복원 실패
-        Assert.That(results, Is.EqualTo(new[] { false, false, false, false, false }));
+        Assert.That(results, Is.EqualTo(new[] { false, false, false, false, false, false }));
     }
 
     [Test]
-    public void 보관_수_목록의_길이가_팩_수와_다르거나_음수가_있으면_복원에_실패한다()
+    public void 도감_칸이_음수이거나_수록_수보다_많으면_복원에_실패한다()
     {
-        // 준비: 기본 데이터에서 보관 수 목록 변경
+        // 준비: 기본 데이터에서 0번 팩의 도감 칸 변경 (1등급 3종, 7등급 없음)
         var edits = new Action<GameSave>[]
         {
-            save => save.KeptHitCounts = new List<int> { 0, 0 },
-            save => save.KeptHitCounts = new List<int> { 0, 0, 0, 0 },
-            save => save.KeptHitCounts = new List<int> { 0, -1, 0 }
+            save => save.Packs[0].DexCountByGrade = new Dictionary<int, int> { [1] = -1 },
+            save => save.Packs[0].DexCountByGrade = new Dictionary<int, int> { [1] = 4 },
+            save => save.Packs[0].DexCountByGrade = new Dictionary<int, int> { [7] = 1 },
+            save => save.Packs[0].DexCountByGrade = new Dictionary<int, int> { [1] = 3 }
         };
 
         // 실행: 한 곳씩 고친 데이터마다 복원
         var results = TryRestoreEach(CreateBasicSave, edits);
 
-        // 확인: 모두 복원 실패
-        Assert.That(results, Is.EqualTo(new[] { false, false, false }));
+        // 확인: 수록 수와 같은 마지막만 복원 성공
+        Assert.That(results, Is.EqualTo(new[] { false, false, false, true }));
     }
 
     [Test]
     public void 최고_카드의_값이_맞지_않으면_복원에_실패한다()
     {
-        // 준비: 히트 대기 데이터에서 최고 카드의 값 하나씩 변경
+        // 준비: 히트가 든 팩의 데이터에서 최고 카드의 값 하나씩 변경
         var edits = new Action<GameSave>[]
         {
             save => save.BestCard.Card = null,
@@ -829,7 +789,7 @@ public class GameSaveValidationTests
         };
 
         // 실행: 한 곳씩 고친 데이터마다 복원
-        var results = TryRestoreEach(CreatePendingHitSave, edits);
+        var results = TryRestoreEach(CreateHitLeftSave, edits);
 
         // 확인: 모두 복원 실패
         Assert.That(results, Is.EqualTo(new[] { false, false, false, false }));

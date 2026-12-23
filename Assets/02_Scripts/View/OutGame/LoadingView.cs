@@ -6,7 +6,7 @@ using UnityEngine.UI;
 // 받는 중 진열장과 진행 막대, 통신 실패 때의 다시 시도 화면
 public sealed class LoadingView : MonoBehaviour
 {
-    private const string Tip = "히트 카드를 보관하면 그 팩의 히트 확률이 올라요";
+    private const string Tip = "팩 도감을 완성하면 모든 카드를 더 비싸게 팔 수 있어요";
     private const string RetryGuide = "연결을 확인하고 다시 시도해 주세요";
     private static readonly Color UnlitColor = new Color(0.5f, 0.38f, 0.34f);
 
@@ -66,30 +66,22 @@ public sealed class LoadingView : MonoBehaviour
         _countText.text = hasCount ? $"{progress.Count}/{progress.Total}" : "";
         _bar.SetActive(progress.Step != LoadingStep.None);
         _barFill.sizeDelta = new Vector2(Mathf.FloorToInt(progress.Ratio * _barCellCount) * _barCellWidth, _barFill.sizeDelta.y);
-        RefreshPacks(isFailed, progress);
+        RefreshPacks(isFailed);
         RefreshPrices();
     }
 
     private string TitleOf(LoadingStep step)
     {
-        // 새 게임 준비는 단계마다 하는 일 표시
-        switch (step)
-        {
-            case LoadingStep.Prices: return "가격표 붙이는 중";
-            case LoadingStep.Images: return "카드 그림 받는 중";
-            default: return _runner.Message ?? "불러오는 중";
-        }
+        // 새 게임을 준비할 때는 하는 일 표시
+        return step == LoadingStep.Images ? "카드 그림 받는 중" : _runner.Message ?? "불러오는 중";
     }
 
-    private void RefreshPacks(bool isFailed, LoadingProgress progress)
+    private void RefreshPacks(bool isFailed)
     {
-        // 시세를 받은 만큼 왼쪽 팩부터 밝히기
-        var litCount = isFailed ? 0
-            : progress.Step == LoadingStep.Prices ? Mathf.FloorToInt(progress.Ratio * _packs.Length)
-            : _packs.Length;
-        for (int i = 0; i < _packs.Length; i++)
+        // 실패하면 진열장의 불 끄기
+        foreach (var pack in _packs)
         {
-            _packs[i].color = i < litCount ? Color.white : UnlitColor;
+            pack.color = isFailed ? UnlitColor : Color.white;
         }
     }
 

@@ -153,7 +153,7 @@ public class PackTutorialHitTests
         var opened = PackOpener.Open(slots, cards, 0.03m, new MissRandom(), 2, 2, false, out var consumed);
 
         // 확인: 결과 또는 입력 예외
-        Assert.That(opened.Select(c => (c.Grade, c.IsHit)), Is.EqualTo(new[] { (2, false), (2, false), (3, false), (3, false), (6, true) }));
+        Assert.That(opened.Select(c => (c.Grade, c.IsHit)), Is.EqualTo(new[] { (2, false), (2, false), (2, false), (2, false), (6, true) }));
     }
 
     [Test]

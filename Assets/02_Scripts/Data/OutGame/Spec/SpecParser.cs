@@ -8,7 +8,11 @@ public static class SpecParser
 {
     private const int PackCount = 5;
     private const int GradeCount = 8;
-    private const int FixedSlotCount = 4;
+
+    // 서버 packs 표에 열이 없어 빌드 값으로 정하는 앞 4장의 등급 비율과 낮은 등급부터의 도감 칸 수 (2026-12-23 결정)
+    // 5번째 카드의 평소 등급보다 두 단계 낮은 등급 60%, 한 단계 낮은 등급 30%, 같은 등급 10%
+    private static readonly int[] FrontGradeOffsets = { -2, -2, -2, -2, -2, -2, -1, -1, -1, 0 };
+    private static readonly int[] DexCounts = { 7, 6, 4, 1 };
 
     // 서버 packs 표에 fever_limit 열이 없을 때 쓰는 팩 순서별 Fever 천장
     private static readonly int[] DefaultFeverLimits = { 10, 12, 15, 15, 10 };
@@ -39,20 +43,26 @@ public static class SpecParser
             return null;
         }
         return rows.Select(row => new PackRow(row.Name,
-            new PackSlots(row.FixedGrades, row.NormalGrade, row.HitGrade, row.BaseHitChance,
+            new PackSlots(FrontGradeOffsets.Select(offset => row.NormalGrade + offset).ToArray(), row.NormalGrade, row.HitGrade, row.BaseHitChance,
                 row.FeverLimit ?? DefaultFeverLimits[row.Order - 1]),
-            new PackSpec(row.GradeCounts), row.TargetRatio, row.UnlockMultiplier)).ToArray();
+            new PackSpec(row.GradeCounts, GradesOf(row).Zip(DexCounts, (grade, count) => (grade, count)).ToDictionary(pair => pair.grade, pair => pair.count)), row.TargetRatio, row.UnlockMultiplier)).ToArray();
+    }
+
+    private static IEnumerable<int> GradesOf(PackJson row)
+    {
+        // 카드풀의 등급을 낮은 것부터 나열
+        return row.GradeCounts.Keys.OrderBy(grade => grade);
     }
 
     private static bool IsValid(PackJson row)
     {
-        // 확률과 천장, 비율 및 수록 수 범위, 슬롯 등급의 수록 여부, 첫 팩만 해금 배수가 없는지 검사
+        // 확률과 천장 및 비율 범위, 도감 칸을 채울 수 있는 카드풀인지와 슬롯 등급의 수록 여부, 첫 팩만 해금 배수가 없는지 검사
         return !string.IsNullOrEmpty(row.Name)
-            && row.FixedGrades != null
-            && row.FixedGrades.Count == FixedSlotCount
             && row.GradeCounts != null
-            && row.GradeCounts.All(pair => pair.Key >= 1 && pair.Key <= GradeCount && pair.Value >= 1)
-            && row.FixedGrades.Append(row.NormalGrade).Append(row.HitGrade).All(row.GradeCounts.ContainsKey)
+            && row.GradeCounts.Count == DexCounts.Length
+            && row.GradeCounts.Keys.All(grade => grade >= 1 && grade <= GradeCount)
+            && GradesOf(row).Zip(DexCounts, (grade, count) => row.GradeCounts[grade] >= count).All(isEnough => isEnough)
+            && FrontGradeOffsets.Select(offset => row.NormalGrade + offset).Append(row.HitGrade).All(row.GradeCounts.ContainsKey)
             && row.BaseHitChance >= 0m && row.BaseHitChance <= 1m
             && (row.FeverLimit == null || row.FeverLimit >= 1)
             && row.TargetRatio > 1m
@@ -89,14 +99,11 @@ public static class SpecParser
         bool HasWhole(string key, int min, int max) => Has(key, value => value % 1m == 0m && value >= min && value <= max);
         bool isValidTable = Has("starting_money_multiplier", value => value > 0m)
             && Has("registration_bonus_rate", value => value >= 0m && value <= 1m)
-            && Has("hit_keep_probability_increment", value => value >= 0m)
             && Has("pack_completion_bonus_rate", value => value >= 0m)
             && Has("sales_ending_multiplier", value => value > 0m)
             && HasWhole("auto_process_unlock_pack_order", 1, PackCount)
             && Has("auto_process_speed", value => value > 0m)
             && HasWhole("tutorial_hit_pack_order", 1, PackCount)
-            && HasWhole("api_concurrency", 1, 100)
-            && Has("api_timeout_seconds", value => value > 0m)
             && HasWhole("price_display_min_grade", 1, GradeCount)
             && Has("save_min_interval_seconds", value => value >= 0m)
             && HasWhole("password_min_length", 1, 100)
@@ -112,14 +119,11 @@ public static class SpecParser
         {
             StartingMoneyMultiplier = values["starting_money_multiplier"],
             RegistrationBonusRate = values["registration_bonus_rate"],
-            KeptHitWeight = values["hit_keep_probability_increment"],
             CompletionBonusPerPack = values["pack_completion_bonus_rate"],
             SalesEndingMultiplier = values["sales_ending_multiplier"],
             AutoProcessPackIndex = (int)values["auto_process_unlock_pack_order"] - 1,
             AutoProcessSpeed = values["auto_process_speed"],
             TutorialHitPackIndex = (int)values["tutorial_hit_pack_order"] - 1,
-            ApiConcurrency = (int)values["api_concurrency"],
-            ApiTimeoutSeconds = values["api_timeout_seconds"],
             PriceDisplayMinGrade = (int)values["price_display_min_grade"],
             SaveMinIntervalSeconds = values["save_min_interval_seconds"],
             PasswordMinLength = (int)values["password_min_length"]
@@ -169,7 +173,6 @@ public static class SpecParser
     {
         [JsonProperty("pack_order")] public int Order { get; set; }
         [JsonProperty("name")] public string Name { get; set; }
-        [JsonProperty("fixed_grades")] public List<int> FixedGrades { get; set; }
         [JsonProperty("normal_grade")] public int NormalGrade { get; set; }
         [JsonProperty("hit_grade")] public int HitGrade { get; set; }
         [JsonProperty("base_hit_probability")] public decimal BaseHitChance { get; set; }

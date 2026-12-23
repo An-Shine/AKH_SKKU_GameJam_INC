@@ -3,7 +3,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
-// 작업대 카드 한 장의 뒤집기 입력과 히트 카드 드래그
+// 작업대 카드 한 장의 뒤집기 입력과 드래그
 public sealed class CardView : MonoBehaviour, IPointerClickHandler,
     IBeginDragHandler, IDragHandler, IEndDragHandler
 {
@@ -60,7 +60,7 @@ public sealed class CardView : MonoBehaviour, IPointerClickHandler,
 
     public void OnBeginDrag(PointerEventData eventData)
     {
-        // 보관과 판매를 고를 히트 카드만 드래그 승인
+        // 등록과 판매를 고를 수 있는 카드만 드래그 승인
         if (eventData.button != PointerEventData.InputButton.Left || !_owner.CanDrag(this))
         {
             return;
@@ -101,7 +101,7 @@ public sealed class CardView : MonoBehaviour, IPointerClickHandler,
 
         // 구역 밖이면 맨 윗장이던 원위치로 복구
         _isDragging = false;
-        if (!_owner.TryDropHit(this, eventData.position))
+        if (!_owner.TryDrop(this, eventData.position))
         {
             transform.SetParent(_originParent, false);
             _rectTransform.anchoredPosition = _originPosition;

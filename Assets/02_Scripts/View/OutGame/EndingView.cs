@@ -47,7 +47,6 @@ public sealed class EndingView : MonoBehaviour
     [SerializeField] private TMP_Text _packText;
     [SerializeField] private TMP_Text _salesText;
     [SerializeField] private CanvasGroup _stamp;
-    [SerializeField] private TMP_Text _stampText;
 
     private ClearResult _result;
     private Sequence _celebration;
@@ -175,7 +174,6 @@ public sealed class EndingView : MonoBehaviour
         _dexText.text = $"{_result.RegisteredCount}/{_result.CardCount}";
         _packText.text = $"{_result.CompletedPackCount}개";
         _salesText.text = MoneyText.Format(_result.TotalSales);
-        _stampText.text = _result.IsSalesEnding ? "판매 목표 달성" : "도감 완성";
 
         // 연출이 끝난 자리
         _light.color = new Color(_light.color.r, _light.color.g, _light.color.b, 1f);

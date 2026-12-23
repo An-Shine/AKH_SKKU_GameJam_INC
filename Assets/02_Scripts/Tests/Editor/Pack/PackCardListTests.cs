@@ -231,4 +231,27 @@ public class PackCardListTests
         // 실행과 확인: 만들면 ArgumentOutOfRangeException
         Assert.Throws<ArgumentOutOfRangeException>(() => new PackSpec(counts));
     }
+
+    [Test]
+    public void 도감_칸은_정한_등급만_있고_정하지_않으면_수록_카드_전부다()
+    {
+        // 준비: 1등급 8종 가운데 7칸만 정한 구성과 정하지 않은 구성
+        var counts = new Dictionary<int, int> { { 1, 8 }, { 2, 5 } };
+        var pool = CreateRarePool();
+
+        // 실행: 두 목록 뽑기
+        var some = PackCardList.Draw(new PackSpec(counts, new Dictionary<int, int> { { 1, 7 } }), pool, new SequenceRandom(0));
+        var all = PackCardList.Draw(new PackSpec(counts), pool, new SequenceRandom(0));
+
+        // 확인: 1등급과 2등급 칸 수
+        Assert.That((some.DexCountOf(1), some.DexCountOf(2), all.DexCountOf(1), all.DexCountOf(2)), Is.EqualTo((7, 0, 8, 5)));
+    }
+
+    [TestCase(1, -1)]
+    [TestCase(1, 9)]
+    [TestCase(3, 1)]
+    public void 도감_칸이_음수이거나_수록_수보다_많으면_ArgumentException이다(int grade, int dexCount)
+    {
+        Assert.Throws<ArgumentException>(() => new PackSpec(new Dictionary<int, int> { { 1, 8 } }, new Dictionary<int, int> { { grade, dexCount } }));
+    }
 }

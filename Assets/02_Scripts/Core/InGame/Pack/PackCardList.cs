@@ -2,15 +2,19 @@
 using System.Collections.Generic;
 using System.Linq;
 
-// 팩 하나의 수록 목록 (등급 → 그 등급 수록 카드)
+// 팩 하나의 카드풀과 등급별 도감 칸 수
 public sealed class PackCardList
 {
     private readonly Dictionary<int, IReadOnlyList<CardCandidate>> _cardsByGrade;
 
-    private PackCardList(Dictionary<int, IReadOnlyList<CardCandidate>> cardsByGrade)
+    private PackCardList(Dictionary<int, IReadOnlyList<CardCandidate>> cardsByGrade, IReadOnlyDictionary<int, int> dexCountByGrade)
     {
         _cardsByGrade = cardsByGrade;
+        DexCountByGrade = dexCountByGrade;
     }
+
+    // 등급 → 도감 칸 수, 수록 카드를 모두 등록하는 팩이면 null
+    public IReadOnlyDictionary<int, int> DexCountByGrade { get; }
 
     // cardPoolByGrade: 등급 → 그 등급 카드풀 후보
     public static PackCardList Draw(PackSpec spec, IReadOnlyDictionary<int, IReadOnlyList<CardCandidate>> cardPoolByGrade, IRandomSource random)
@@ -51,11 +55,11 @@ public sealed class PackCardList
             cardsByGrade[pair.Key] = CardPicker.Pick(candidates, pair.Value, random);
         }
 
-        return new PackCardList(cardsByGrade);
+        return new PackCardList(cardsByGrade, spec.DexCountByGrade);
     }
 
     // 이미 정해진 수록 목록으로 만들기 (뽑기·이미지 유무 거르기 없음)
-    public static PackCardList Restore(IReadOnlyDictionary<int, IReadOnlyList<CardCandidate>> cardsByGrade)
+    public static PackCardList Restore(IReadOnlyDictionary<int, IReadOnlyList<CardCandidate>> cardsByGrade, IReadOnlyDictionary<int, int> dexCountByGrade = null)
     {
         // 등급별 카드 없음 거부
         if (cardsByGrade == null)
@@ -76,12 +80,20 @@ public sealed class PackCardList
             copied[pair.Key] = pair.Value.ToArray();
         }
 
-        return new PackCardList(copied);
+        return new PackCardList(copied, dexCountByGrade);
     }
 
     public IReadOnlyList<CardCandidate> CardsOf(int grade)
     {
         // 수록하지 않는 등급은 빈 목록
         return _cardsByGrade.TryGetValue(grade, out var cards) ? cards : Array.Empty<CardCandidate>();
+    }
+
+    // 그 등급에서 도감에 등록할 카드 수
+    public int DexCountOf(int grade)
+    {
+        // 칸 수를 정하지 않았으면 수록 카드 전부
+        return DexCountByGrade == null ? CardsOf(grade).Count
+            : DexCountByGrade.TryGetValue(grade, out int count) ? count : 0;
     }
 }

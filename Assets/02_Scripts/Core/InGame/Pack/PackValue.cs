@@ -24,13 +24,13 @@ public static class PackValue
             throw new ArgumentNullException(nameof(salePriceById));
         }
 
-        // 고정 슬롯마다 그 등급 평균 더하기
-        var fixedSum = slots.FixedGrades.Sum(grade => AverageOf(grade, cards, salePriceById));
+        // 앞 4장은 등급 표에 넣은 비율대로 등급 평균 섞기
+        var frontSum = PackSlots.FrontCardCount * slots.FrontGrades.Average(grade => AverageOf(grade, cards, salePriceById));
 
         // 히트 슬롯은 평소·히트 등급 평균을 확률로 나눠 더하기
         var normal = AverageOf(slots.NormalGrade, cards, salePriceById);
         var hit = AverageOf(slots.HitGrade, cards, salePriceById);
-        return fixedSum + (1m - slots.BaseHitChance) * normal + slots.BaseHitChance * hit;
+        return frontSum + (1m - slots.BaseHitChance) * normal + slots.BaseHitChance * hit;
     }
 
     // 한 등급 수록 카드 판매가 평균
