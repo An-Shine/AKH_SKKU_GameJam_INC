@@ -115,6 +115,13 @@ public sealed class TableView : MonoBehaviour
     private void ShowFront(CardView card)
     {
         card.TurnUp();
+        if (card.Card.Card.IsUnknown)
+        {
+            _cardGlow.Hide();
+            SoundPlayer.Play(Sound.CardFlip);
+            return;
+        }
+
         PlayReveal(card.Card);
     }
 
@@ -145,7 +152,7 @@ public sealed class TableView : MonoBehaviour
     private bool NeedsChoice(OpenedCard card)
     {
         // 등록할 수 있거나 가격을 보고 팔 만큼 높은 등급이면 직접 옮기기
-        return _game.CanRegisterNextCard || card.Grade >= _runner.Spec.Settings.PriceDisplayMinGrade;
+        return card.Card.IsUnknown || _game.CanRegisterNextCard || card.Grade >= _runner.Spec.Settings.PriceDisplayMinGrade;
     }
 
     // 확대한 팩을 뜯는 순간부터 마지막 카드가 자리로 옮겨질 때까지
@@ -357,7 +364,7 @@ public sealed class TableView : MonoBehaviour
             var opened = _game.ActiveCards[i];
             var card = Instantiate(_cardTemplate, _cardStack);
             card.gameObject.SetActive(true);
-            card.Initialize(this, opened, GradeOf(opened.Grade), opened.Grade >= _runner.Spec.Settings.PriceDisplayMinGrade
+            card.Initialize(this, opened, GradeOf(opened.Grade), !opened.Card.IsUnknown && opened.Grade >= _runner.Spec.Settings.PriceDisplayMinGrade
                 ? CardText.NameAndPrice(opened.Card.Id, _game.CardValue(opened.Card.Id))
                 : "");
             _cards.Add(card);
@@ -437,6 +444,11 @@ public sealed class TableView : MonoBehaviour
 
     private string ChoiceHint(OpenedCard card)
     {
+        if (card.Card.IsUnknown)
+        {
+            return $"판매 {MoneyText.Format(0m)}";
+        }
+
         // 등록하면 받는 보너스와 팔 때의 값, 등록할 수 없으면 그 이유
         if (_game.CanRegisterNextCard)
         {

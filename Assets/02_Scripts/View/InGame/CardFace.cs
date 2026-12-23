@@ -8,6 +8,12 @@ public sealed class CardFace : MonoBehaviour
 {
     private static readonly Color BackColor = new Color(0.24f, 0.32f, 0.48f);
 
+    // 흰 상자의 테두리 두께와 작업대 카드, 작은 카드의 글자 크기
+    private const float UnknownBorder = 4f;
+    private const float UnknownLargeWidth = 200f;
+    private const int UnknownLargeFont = 84;
+    private const int UnknownSmallFont = 28;
+
     [SerializeField] private Image _background;
     [SerializeField] private Sprite _back;
     [SerializeField] private RawImage _art;
@@ -17,6 +23,7 @@ public sealed class CardFace : MonoBehaviour
     private GradeRow _grade;
     private Texture2D _texture;
     private bool _isFaceUp;
+    private Outline _border;
 
     // isLarge: 크게 보이는 곳이면 작은 이미지를 먼저 보여 준 뒤 큰 이미지로 교체
     public void Show(CardCandidate card, GradeRow grade, bool isFaceUp, bool isLarge)
@@ -74,6 +81,32 @@ public sealed class CardFace : MonoBehaviour
         _background.sprite = hasBack ? _back : null;
         _background.color = hasBack ? Color.white : _isFaceUp ? ColorOf(_grade.DisplayColor) : BackColor;
         _label.text = _isFaceUp && !hasArt ? _grade.Label : "";
+
+        // 이미지의 잘린 모서리로 바탕이 비치지 않게 숨기기
+        if (hasArt)
+        {
+            _background.color = Color.clear;
+        }
+
+        // 수록 목록에 없는 카드는 검은 테두리의 흰 상자에 글자만
+        var isUnknown = _isFaceUp && _card.IsUnknown;
+        if (isUnknown)
+        {
+            var size = _background.rectTransform.rect.width > UnknownLargeWidth ? UnknownLargeFont : UnknownSmallFont;
+            _background.color = Color.white;
+            _label.text = $"<size={size}><color=#000000>{CardCandidate.UnknownId}</color></size>";
+            if (_border == null)
+            {
+                _border = _background.gameObject.AddComponent<Outline>();
+                _border.effectColor = Color.black;
+                _border.effectDistance = new Vector2(UnknownBorder, UnknownBorder);
+            }
+        }
+
+        if (_border != null)
+        {
+            _border.enabled = isUnknown;
+        }
     }
 
     public static Color ColorOf(string displayColor)

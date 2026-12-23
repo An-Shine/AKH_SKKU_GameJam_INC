@@ -90,6 +90,7 @@ public sealed class Game
             }
             _cardValues.Add(pair.Key, pair.Value);
         }
+        _cardValues[CardCandidate.UnknownId] = 0m;
         foreach (var pack in _packs)
         {
             for (int grade = 1; grade <= MaxGrade; grade++)
@@ -313,7 +314,7 @@ public sealed class Game
             && save.RegisteredIds.Distinct().Count() == save.RegisteredIds.Count
             && save.RegisteredIds.All(id => ListedCards(save.Packs).Any(card => card.Id == id))
             && save.SellBasket != null
-            && save.SellBasket.All(card => card != null && IsListed(save.Packs, card.Card, card.Grade))
+            && save.SellBasket.All(card => card != null && (IsUnknown(card) || IsListed(save.Packs, card.Card, card.Grade)))
             && (save.BestCard == null
                 || (save.BestCard.MarketPrice >= 0m && IsListed(save.Packs, save.BestCard.Card, save.BestCard.Grade)));
     }
@@ -322,7 +323,7 @@ public sealed class Game
     {
         // 뽑힌 카드의 수록 여부를 본 뒤 처리 중과 유휴를 나눠 검사
         return save.ActiveCards != null
-            && save.ActiveCards.All(card => card != null && IsListed(save.Packs, card.Card, card.Grade))
+            && save.ActiveCards.All(card => card != null && (IsUnknown(card) || IsListed(save.Packs, card.Card, card.Grade)))
             && (save.ActivePackIndex is int packIndex
                 ? IsValidProcessing(save, packIndex)
                 : save.NextCardIndex == save.ActiveCards.Count);
@@ -333,7 +334,7 @@ public sealed class Game
         // 처리 중인 팩의 5장과 아직 남은 카드가 있는지 검사
         return IsPackIndex(save, packIndex)
             && save.ActiveCards.Count == CardsPerPack
-            && save.ActiveCards.All(card => IsListed(new[] { save.Packs[packIndex] }, card.Card, card.Grade))
+            && save.ActiveCards.All(card => IsUnknown(card) || IsListed(new[] { save.Packs[packIndex] }, card.Card, card.Grade))
             && save.NextCardIndex >= 0
             && save.NextCardIndex < CardsPerPack;
     }
@@ -342,6 +343,12 @@ public sealed class Game
     {
         // 저장된 팩 목록 범위 검사
         return packIndex >= 0 && packIndex < save.Packs.Count;
+    }
+
+    private static bool IsUnknown(OpenedCardSave card)
+    {
+        // 수록 목록에 없어도 되는 카드인지 검사
+        return card.Card?.Id == CardCandidate.UnknownId && card.Grade >= 1 && card.Grade <= MaxGrade;
     }
 
     private static bool IsListed(IEnumerable<PackSave> packs, CardSave card, int grade)
@@ -480,7 +487,7 @@ public sealed class Game
         // 개봉 성공 뒤 예약 출고와 현재 처리 상태 확정
         _economy.TryTakeReservation(out _);
         ActiveCards = Array.AsReadOnly(opened.ToArray());
-        foreach (var card in ActiveCards)
+        foreach (var card in ActiveCards.Where(card => !card.Card.IsUnknown))
         {
             _bestCardTracker.Record(card, _cardValues[card.Card.Id]);
         }
@@ -491,7 +498,7 @@ public sealed class Game
     }
 
     // 다음 카드를 도감에 등록할 수 있는지 여부, 이미 있거나 그 등급 칸이 꽉 찼으면 판매만 가능
-    public bool CanRegisterNextCard => IsBusy && Dex.CanRegister(_packs[ActivePackIndex.Value].Cards, ActiveCards[NextCardIndex]);
+    public bool CanRegisterNextCard => IsBusy && !ActiveCards[NextCardIndex].Card.IsUnknown && Dex.CanRegister(_packs[ActivePackIndex.Value].Cards, ActiveCards[NextCardIndex]);
 
     // register: 도감에 등록하면 true, 판매 바구니에 넣으면 false
     public bool TryProcessNextCard(bool register)
@@ -516,7 +523,11 @@ public sealed class Game
 
         // 마지막 카드까지 끝나면 게이지를 세고 다음 예약 시작 허용
         NextCardIndex++;
-        CountFever(card.IsHit);
+        if (!card.Card.IsUnknown)
+        {
+            CountFever(card.IsHit);
+        }
+
         if (NextCardIndex == ActiveCards.Count)
         {
             ActivePackIndex = null;

@@ -7,6 +7,10 @@ public static class PackOpener
     // 히트 판정 난수 해상도 (random.Next(HitRollResolution), 0.01%p 단위)
     public const int HitRollResolution = 10000;
 
+    // 평소 등급 몫에서 0.05%를 떼어 낸 판정 구간
+    private const int UnknownRollStart = 9990;
+    private const int UnknownRollEnd = 9995;
+
     // hitChance: 0~1
     public static IReadOnlyList<OpenedCard> Open(PackSlots slots, PackCardList cards, decimal hitChance, IRandomSource random)
     {
@@ -41,7 +45,13 @@ public static class PackOpener
         }
 
         // 히트 판정 (확률이 0이나 1이어도 늘 한 번 굴리기)
-        var isHit = random.Next(HitRollResolution) < hitChance * HitRollResolution;
+        var roll = random.Next(HitRollResolution);
+        var isHit = roll < hitChance * HitRollResolution;
+        if (!isHit && roll >= UnknownRollStart && roll < UnknownRollEnd)
+        {
+            opened.Add(new OpenedCard(new CardCandidate(CardCandidate.UnknownId, false), slots.NormalGrade, false));
+            return opened;
+        }
 
         // 히트면 히트 등급, 아니면 평소 등급에서 카드 하나
         var hitSlotGrade = isHit ? slots.HitGrade : slots.NormalGrade;

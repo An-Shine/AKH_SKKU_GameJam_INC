@@ -175,9 +175,10 @@ public sealed class GameRunner : MonoBehaviour
         // 정산으로 팩이 해금되면 바로 저장, 아니면 최소 간격 적용
         var unlockedCount = CountUnlocked();
         var effectSeconds = SaleEffect.FlyEnd + (Game.CompletionBonusRate > 0m ? SaleEffect.BonusHold : 0f);
+        var hadCards = Game.Dex.SellBasket.Count > 0;
         var amount = Game.Settle();
         var hasUnlocked = CountUnlocked() > unlockedCount;
-        Finish(amount > 0m, hasUnlocked ? SaveTrigger.PackUnlocked : SaveTrigger.Settled, effectSeconds + EndingDelaySeconds);
+        Finish(hadCards && Game.Dex.SellBasket.Count == 0, hasUnlocked ? SaveTrigger.PackUnlocked : SaveTrigger.Settled, effectSeconds + EndingDelaySeconds);
 
         // 해금 소리는 판매 연출의 동전이 모두 도착한 뒤, 엔딩이면 생략
         if (hasUnlocked && Game.CanPlay)
@@ -456,7 +457,7 @@ public sealed class GameRunner : MonoBehaviour
             .Concat(Enumerable.Range(unlockedCount, game.Packs.Count - unlockedCount)).ToArray();
 
         // 이어하기면 지금 화면에 보이는 작업대와 바구니, 도감 카드의 작은 이미지부터
-        var visibleIds = game.ActiveCards.Concat(game.Dex.SellBasket).Select(opened => opened.Card.Id).Concat(game.Dex.RegisteredIds).Distinct();
+        var visibleIds = game.ActiveCards.Concat(game.Dex.SellBasket).Where(opened => !opened.Card.IsUnknown).Select(opened => opened.Card.Id).Concat(game.Dex.RegisteredIds).Distinct();
         await CardImages.PreloadAsync(visibleIds, false, ImageConcurrency, cancellationToken);
         foreach (var packIndex in order)
         {

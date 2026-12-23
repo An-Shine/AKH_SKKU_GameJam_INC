@@ -61,6 +61,47 @@ public class GameFeverTests
         }
     }
 
+    [TestCase(9989, false)]
+    [TestCase(9990, true)]
+    [TestCase(9994, true)]
+    [TestCase(9995, false)]
+    public void 수록하지_않은_카드는_정한_구간에서만_나온다(int roll, bool expected)
+    {
+        var card = Open(Create(new FakeRandom { HitRoll = roll }));
+        Assert.That((card.Card.IsUnknown, card.IsHit), Is.EqualTo((expected, false)));
+    }
+
+    [Test]
+    public void 수록하지_않은_카드는_0달러에_팔리고_돈과_도감과_게이지를_바꾸지_않는다()
+    {
+        // 준비: 게이지가 1인 판에서 5번째 카드만 남기고 처리
+        var random = new FakeRandom();
+        var game = Create(random);
+        Open(game);
+        random.HitRoll = 9990;
+        game.TryBuy(0);
+        game.TryStartNextPack();
+        for (int i = 0; i < 4; i++)
+        {
+            game.TryProcessNextCard(false);
+        }
+        game.Settle();
+        var before = (game.Money, game.TotalSales, game.Dex.RegisteredIds.Count, game.FeverCount(0), game.BestCard?.Card.Id);
+
+        // 실행: 저장했다가 되돌린 판에서 바구니에 넣고, 한 번 더 되돌린 뒤 정산
+        var restored = Game.TryRestore(game.ToSave(), random, out game, new[] { 3, 3, 3 });
+        var canRegister = game.CanRegisterNextCard;
+        var isDone = game.TryProcessNextCard(false);
+        restored &= Game.TryRestore(game.ToSave(), random, out game, new[] { 3, 3, 3 });
+        var basketCount = game.Dex.SellBasket.Count;
+        var amount = game.Settle();
+
+        // 확인: 0달러에 팔리고 나머지는 그대로
+        Assert.That((restored, canRegister, isDone, game.IsBusy), Is.EqualTo((true, false, true, false)));
+        Assert.That((basketCount, amount, game.Dex.SellBasket.Count), Is.EqualTo((1, 0m, 0)));
+        Assert.That((game.Money, game.TotalSales, game.Dex.RegisteredIds.Count, game.FeverCount(0), game.BestCard?.Card.Id), Is.EqualTo(before));
+    }
+
     [Test]
     public void 새_게임의_게이지는_모두_0이다()
     {
