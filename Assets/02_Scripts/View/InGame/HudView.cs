@@ -1,10 +1,11 @@
 using System;
 using System.Globalization;
+using System.Linq;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-// 보유금과 누적 판매액, 판매 목표까지의 막대, 안내 문구와 로그아웃 버튼
+// 보유금과 누적 판매액, 다음 팩 해금(모두 해금하면 판매 엔딩)까지의 막대, 안내 문구와 로그아웃 버튼
 public sealed class HudView : MonoBehaviour
 {
     // 도트 한 개의 화면 크기
@@ -82,9 +83,14 @@ public sealed class HudView : MonoBehaviour
         var sales = Math.Max(0m, _runner.Game.TotalSales - _pendingIncome);
         _salesLabel.text = MoneyText.Format(sales);
 
-        // 목표는 센트를 올려 표시하고, 막대는 달성 비율만큼 도트 단위로 올려 첫 판매부터 보이게 늘리기
-        var goal = _runner.Game.SalesEndingAmount;
-        _goalLabel.text = "목표 $" + Math.Ceiling(goal).ToString("N0", CultureInfo.InvariantCulture);
+        // 화면의 누적 판매액으로 아직 못 연 첫 팩의 이름과 해금 금액, 모두 열었으면 판매 엔딩 금액을 센트를 올려 두 줄로 표시
+        var packs = _runner.Game.Packs;
+        var next = Enumerable.Range(0, packs.Count).Where(i => packs[i].Price.UnlockCost > sales).DefaultIfEmpty(-1).First();
+        var goal = next >= 0 ? packs[next].Price.UnlockCost.Value : _runner.Game.SalesEndingAmount;
+        _goalLabel.text = (next >= 0 ? _runner.Spec.Packs[next].Name + "\n해금 $" : "목표 금액\n$")
+            + Math.Ceiling(goal).ToString("N0", CultureInfo.InvariantCulture);
+
+        // 막대는 달성 비율만큼 도트 단위로 올려 첫 판매부터 보이게 늘리기
         var fillWidth = Mathf.Clamp01((float)(sales / goal)) * _goalCellCount * _goalCellWidth;
         _goalFill.sizeDelta = new Vector2(Mathf.Ceil(fillWidth / DotSize) * DotSize, _goalFill.sizeDelta.y);
 

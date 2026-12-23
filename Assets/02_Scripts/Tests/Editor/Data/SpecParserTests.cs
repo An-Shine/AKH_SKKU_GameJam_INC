@@ -124,6 +124,14 @@ public class SpecParserTests
     }
 
     [Test]
+    public void 시세_등급은_배율_5와_등급별_최저가_10_20_30_70을_쓴다()
+    {
+        var prices = Parse().Grades.Skip(4).Select(grade => grade.Price).ToArray();
+        Assert.That(prices.Select(price => price.Multiplier), Is.EqualTo(new[] { 5m, 5m, 5m, 5m }));
+        Assert.That(prices.Select(price => price.MinPrice), Is.EqualTo(new[] { 10m, 20m, 30m, 70m }));
+    }
+
+    [Test]
     public void 팩_순서_설정은_0부터_세는_인덱스가_된다()
     {
         var settings = Parse().Settings;
@@ -205,8 +213,10 @@ public class SpecParserTests
     {
         var spec = SpecParser.Parse(json, json, json, json);
         Assert.That(spec.Packs.Select(pack => pack.Name), Is.EqualTo(new[] { "레어 팩", "에픽 팩", "유니크 팩", "레전더리 팩", "미스틱 팩" }));
-        Assert.That(new[] { spec.PassiveIncome.IntervalSeconds, spec.PassiveIncome.AmountFor(0), spec.PassiveIncome.AmountFor(30) }, Is.EqualTo(new[] { 10m, 1m, 2m }));
-        Assert.That(spec.Grades.Select(grade => grade.Price.Price), Is.EqualTo(new[] { 0.10m, 0.20m, 0.40m, 1.00m, 2.55m, 7.73m, 12.34m, 21.42m }));
+        Assert.That(new[] { spec.PassiveIncome.IntervalSeconds, spec.PassiveIncome.AmountFor(0), spec.PassiveIncome.AmountFor(30) }, Is.EqualTo(new[] { 10m, 10m, 20m }));
+        Assert.That(spec.Grades.Select(grade => grade.Price.Price), Is.EqualTo(new[] { 1m, 2m, 4m, 8m, 2.55m, 7.73m, 12.34m, 21.42m }));
+        Assert.That(spec.Packs.Select(pack => pack.UnlockMultiplier), Is.EqualTo(new decimal?[] { null, 10m, 15m, 25m, 30m }));
+        Assert.That(spec.Settings.SalesEndingMultiplier, Is.EqualTo(50m));
     }
 
     [Test]

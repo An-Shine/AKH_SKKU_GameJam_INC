@@ -2,7 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 
-// 카드 한 장의 판매가 정하기 (고정가 → 시세 → 카탈로그 시세 → 같은 등급 중앙값 → 기본 시세)
+// 카드 한 장의 판매가 정하기 (고정가 → 시세 → 카탈로그 시세 → 같은 등급 중앙값 → 기본 시세, 시세는 배율과 최저가 적용)
 public static class CardPricing
 {
     public static decimal Decide(GradePrice gradePrice, decimal? marketPrice, decimal? catalogPrice, IReadOnlyList<decimal> sameGradeMarketPrices)
@@ -19,21 +19,18 @@ public static class CardPricing
             return gradePrice.Price;
         }
 
-        // 시세, 없으면 카탈로그 시세
-        var knownPrice = marketPrice ?? catalogPrice;
-        if (knownPrice.HasValue)
+        // 시세, 카탈로그 시세, 같은 등급 시세의 중앙값, 기본 시세 순서로 찾기
+        var price = marketPrice ?? catalogPrice
+            ?? (sameGradeMarketPrices.Count > 0 ? Median(sameGradeMarketPrices) : gradePrice.Price);
+
+        // 잘못된 음수 시세가 최저가에 가려지지 않게 막기
+        if (price < 0m)
         {
-            return knownPrice.Value;
+            throw new ArgumentOutOfRangeException(nameof(marketPrice), price, "시세는 0 이상");
         }
 
-        // 같은 등급 시세도 없으면 기본 시세
-        if (sameGradeMarketPrices.Count == 0)
-        {
-            return gradePrice.Price;
-        }
-
-        // 같은 등급 시세의 중앙값 (짝수 개면 가운데 두 값 평균)
-        return Median(sameGradeMarketPrices);
+        // 배율을 곱하고 최저가 보장
+        return Math.Max(gradePrice.MinPrice, price * gradePrice.Multiplier);
     }
 
     private static decimal Median(IReadOnlyList<decimal> prices)

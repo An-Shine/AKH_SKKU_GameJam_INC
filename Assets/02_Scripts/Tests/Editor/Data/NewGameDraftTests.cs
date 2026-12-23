@@ -314,7 +314,7 @@ public class NewGameDraftTests
     }
 
     [Test]
-    public void 등급_5_시세가_2달러이고_6부터_8등급이_50달러면_레어_팩_가격은_0_71이다()
+    public void 등급_5_시세가_2달러이고_6부터_8등급이_50달러면_레어_팩_가격은_6_85다()
     {
         // 준비: 5등급 2.00, 6~8등급 50.00인 시세
         var draft = CreateDraft();
@@ -328,11 +328,11 @@ public class NewGameDraftTests
         var game = draft.Complete(prices);
 
         // 확인: 첫 팩 가격
-        Assert.That(game.Packs[0].Price.Price, Is.EqualTo(0.71m));
+        Assert.That(game.Packs[0].Price.Price, Is.EqualTo(6.85m));
     }
 
     [Test]
-    public void 시세가_모두_2달러면_팩_가격은_0_71과_1_76과_3_81과_6_50과_8_40이다()
+    public void 시세가_모두_2달러면_팩_가격은_6_85와_16_03과_27_38과_46_34와_77_31이다()
     {
         // 준비: 모두 2.00인 시세
         var draft = CreateDraft();
@@ -342,11 +342,11 @@ public class NewGameDraftTests
         var game = draft.Complete(prices);
 
         // 확인: 해금 순서대로 팩 가격
-        Assert.That(game.Packs.Select(pack => pack.Price.Price), Is.EqualTo(new[] { 0.71m, 1.76m, 3.81m, 6.50m, 8.40m }));
+        Assert.That(game.Packs.Select(pack => pack.Price.Price), Is.EqualTo(new[] { 6.85m, 16.03m, 27.38m, 46.34m, 77.31m }));
     }
 
     [Test]
-    public void 시세가_모두_2달러면_해금_금액은_없음과_8_88과_39_95와_176_40과_423_80이다()
+    public void 시세가_모두_2달러면_해금_금액은_없음과_68_50과_240_45와_684_50과_1390_20이다()
     {
         // 준비: 모두 2.00인 시세
         var draft = CreateDraft();
@@ -356,11 +356,11 @@ public class NewGameDraftTests
         var game = draft.Complete(prices);
 
         // 확인: 해금 순서대로 해금 금액
-        Assert.That(game.Packs.Select(pack => pack.Price.UnlockCost), Is.EqualTo(new decimal?[] { null, 8.88m, 39.95m, 176.40m, 423.80m }));
+        Assert.That(game.Packs.Select(pack => pack.Price.UnlockCost), Is.EqualTo(new decimal?[] { null, 68.50m, 240.45m, 684.50m, 1390.20m }));
     }
 
     [Test]
-    public void 시세가_모두_2달러면_판매_엔딩_금액은_697_20이다()
+    public void 시세가_모두_2달러면_판매_엔딩_금액은_3865_50이다()
     {
         // 준비: 모두 2.00인 시세
         var draft = CreateDraft();
@@ -369,12 +369,12 @@ public class NewGameDraftTests
         // 실행: 판 완성
         var game = draft.Complete(prices);
 
-        // 확인: 마지막 팩 가격의 83배
-        Assert.That(game.ToSave().SalesEndingAmount, Is.EqualTo(697.20m));
+        // 확인: 마지막 팩 가격의 50배
+        Assert.That(game.ToSave().SalesEndingAmount, Is.EqualTo(3865.50m));
     }
 
     [Test]
-    public void 시세가_모두_2달러면_보유금은_3_55다()
+    public void 시세가_모두_2달러면_보유금은_34_25다()
     {
         // 준비: 모두 2.00인 시세
         var draft = CreateDraft();
@@ -384,7 +384,7 @@ public class NewGameDraftTests
         var game = draft.Complete(prices);
 
         // 확인: 첫 팩 가격의 5배
-        Assert.That(game.Money, Is.EqualTo(3.55m));
+        Assert.That(game.Money, Is.EqualTo(34.25m));
     }
 
     [Test]
@@ -402,7 +402,7 @@ public class NewGameDraftTests
     }
 
     [Test]
-    public void 카드풀의_1부터_4등급_카드_가격은_0_10과_0_20과_0_40과_1_00이다()
+    public void 카드풀의_1부터_4등급_카드_가격은_1과_2와_4와_8이다()
     {
         // 준비: 모두 2.00인 시세
         var draft = CreateDraft();
@@ -412,24 +412,24 @@ public class NewGameDraftTests
         var game = draft.Complete(prices);
 
         // 확인: 등급마다 모든 카드가 고정가
-        Assert.That(DescribePrices(draft, game, 1, 2, 3, 4), Is.EqualTo(new[] { "1:0.10", "2:0.20", "3:0.40", "4:1.00" }));
+        Assert.That(DescribePrices(draft, game, 1, 2, 3, 4), Is.EqualTo(new[] { "1:1.00", "2:2.00", "3:4.00", "4:8.00" }));
     }
 
     [Test]
-    public void 카드마다_다른_시세를_주면_각_카드의_가격은_받은_시세와_같다()
+    public void 카드마다_다른_시세를_주면_각_카드의_가격은_받은_시세의_5배다()
     {
-        // 준비: 조회할 순서대로 1.01, 1.02, …인 시세
+        // 준비: 조회할 순서대로 20.01, 20.02, …인 시세 (5배가 모든 등급의 최저가보다 큼)
         var draft = CreateDraft();
         var ids = draft.CardIdsToPrice;
-        var expected = ids.Select((_, index) => 1.01m + index * 0.01m).ToArray();
-        var prices = ids.Select((id, index) => (id, index)).ToDictionary(pair => pair.id, pair => expected[pair.index]);
+        var market = ids.Select((_, index) => 20.01m + index * 0.01m).ToArray();
+        var prices = ids.Select((id, index) => (id, index)).ToDictionary(pair => pair.id, pair => market[pair.index]);
 
         // 실행: 판 완성
         var game = draft.Complete(prices);
 
-        // 확인: 같은 순서로 읽은 카드 가격
+        // 확인: 같은 순서로 읽은 카드 가격이 시세의 5배
         var values = game.ToSave().CardValues;
-        Assert.That(ids.Select(id => values[id]), Is.EqualTo(expected));
+        Assert.That(ids.Select(id => values[id]), Is.EqualTo(market.Select(price => price * 5m)));
     }
 
     [Test]
@@ -499,7 +499,7 @@ public class NewGameDraftTests
     }
 
     [Test]
-    public void 등급_5_15장의_시세가_1부터_15달러면_시세가_빠진_카드의_가격은_8_00이다()
+    public void 등급_5_15장의_시세가_1부터_15달러면_시세가_빠진_카드의_가격은_40이다()
     {
         // 준비: 5등급 첫 카드는 시세 없음, 나머지 15장은 1.00~15.00, 6~8등급은 50.00
         var draft = CreateDraft();
@@ -513,12 +513,12 @@ public class NewGameDraftTests
         // 실행: 판 완성
         var game = draft.Complete(prices);
 
-        // 확인: 5등급 시세만의 중앙값
-        Assert.That(game.ToSave().CardValues[ids[0]], Is.EqualTo(8.00m));
+        // 확인: 5등급 시세만의 중앙값 8.00의 5배
+        Assert.That(game.ToSave().CardValues[ids[0]], Is.EqualTo(40.00m));
     }
 
     [Test]
-    public void 등급_8_시세만_하나도_없으면_8등급_카드_4장의_가격은_21_42다()
+    public void 등급_8_시세만_하나도_없으면_8등급_카드_4장의_가격은_107_10이다()
     {
         // 준비: 8등급을 뺀 시세
         var draft = CreateDraft();
@@ -532,13 +532,13 @@ public class NewGameDraftTests
         // 실행: 판 완성
         var game = draft.Complete(prices);
 
-        // 확인: 8등급 4장 모두 기본 시세
+        // 확인: 8등급 4장 모두 기본 시세 21.42의 5배
         var values = game.ToSave().CardValues;
-        Assert.That(ids.Select(id => values[id]), Is.EqualTo(new[] { 21.42m, 21.42m, 21.42m, 21.42m }));
+        Assert.That(ids.Select(id => values[id]), Is.EqualTo(new[] { 107.10m, 107.10m, 107.10m, 107.10m }));
     }
 
     [Test]
-    public void 시세가_빈_목록이면_5부터_8등급_카드_가격은_기본_시세다()
+    public void 시세가_빈_목록이면_5부터_8등급_카드_가격은_기본_시세의_5배다()
     {
         // 준비: 시세를 하나도 받지 못한 초안
         var draft = CreateDraft();
@@ -546,8 +546,8 @@ public class NewGameDraftTests
         // 실행: 판 완성
         var game = draft.Complete(new Dictionary<string, decimal>());
 
-        // 확인: 등급마다 모든 카드가 기본 시세
-        Assert.That(DescribePrices(draft, game, 5, 6, 7, 8), Is.EqualTo(new[] { "5:2.55", "6:7.73", "7:12.34", "8:21.42" }));
+        // 확인: 등급마다 모든 카드가 기본 시세의 5배
+        Assert.That(DescribePrices(draft, game, 5, 6, 7, 8), Is.EqualTo(new[] { "5:12.75", "6:38.65", "7:61.70", "8:107.10" }));
     }
 
     [Test]

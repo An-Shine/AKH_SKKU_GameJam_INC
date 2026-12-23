@@ -142,6 +142,47 @@ public class CardPricingTests
         Assert.That(price, Is.EqualTo(5.00m));
     }
 
+    // 시세, 카탈로그 시세, 같은 등급 시세, 기본 시세 순으로 하나씩만 있을 때 (없으면 0)
+    [TestCase(4.00, 0, 0, 20.00)]
+    [TestCase(0, 4.00, 0, 20.00)]
+    [TestCase(0, 0, 4.00, 20.00)]
+    [TestCase(0, 0, 0, 15.00)]
+    [TestCase(2.00, 0, 0, 10.00)]
+    [TestCase(1.99, 0, 0, 10.00)]
+    [TestCase(2.01, 0, 0, 10.05)]
+    public void 배율_5와_최저가_10이면_어느_시세든_5배이고_10보다_싸지_않다(double market, double catalog, double sameGrade, double expected)
+    {
+        // 준비: 기본 시세 $3.00, 배율 5, 최저가 $10.00
+        var gradePrice = GradePrice.Market(3.00m, 5m, 10.00m);
+        var sameGradePrices = sameGrade > 0 ? new[] { (decimal)sameGrade } : Array.Empty<decimal>();
+
+        // 실행: 판매가 정하기
+        var price = CardPricing.Decide(gradePrice, market > 0 ? (decimal?)market : null, catalog > 0 ? (decimal?)catalog : null, sameGradePrices);
+
+        // 확인: 5배 한 값과 최저가 중 큰 값
+        Assert.That(price, Is.EqualTo((decimal)expected));
+    }
+
+    [Test]
+    public void 최저가가_있어도_시세가_음수면_ArgumentOutOfRangeException이다()
+    {
+        // 준비: 최저가 $10.00인 시세 등급
+        var gradePrice = GradePrice.Market(3.00m, 5m, 10.00m);
+
+        // 실행과 확인: 잘못된 시세를 최저가로 가리지 않기
+        Assert.Throws<ArgumentOutOfRangeException>(() => CardPricing.Decide(gradePrice, -1.00m, null, Array.Empty<decimal>()));
+    }
+
+    [TestCase(0, 10)]
+    [TestCase(5, -1)]
+    public void 배율이_0이거나_최저가가_음수면_ArgumentOutOfRangeException이다(int multiplier, int minPrice)
+    {
+        // 준비: 없음
+
+        // 실행과 확인: 잘못된 규칙 만들기
+        Assert.Throws<ArgumentOutOfRangeException>(() => GradePrice.Market(3.00m, multiplier, minPrice));
+    }
+
     [Test]
     public void 같은_등급_시세_목록이_null이면_ArgumentNullException이다()
     {

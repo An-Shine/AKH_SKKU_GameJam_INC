@@ -13,6 +13,10 @@ public static class SpecParser
     // 서버 packs 표에 fever_limit 열이 없을 때 쓰는 팩 순서별 Fever 천장
     private static readonly int[] DefaultFeverLimits = { 10, 12, 15, 15, 10 };
 
+    // 서버 grades 표에 열이 없어 빌드 값으로 정하는 시세 배율과 5~8등급 최저가 (2026-12-23 결정)
+    private const decimal MarketPriceMultiplier = 5m;
+    private static readonly Dictionary<int, decimal> MinMarketPrices = new Dictionary<int, decimal> { { 5, 10m }, { 6, 20m }, { 7, 30m }, { 8, 70m } };
+
     public static GameSpec Parse(string packsJson, string gradesJson, string settingsJson, string tiersJson)
     {
         // 표마다 따로 해석하고 실패한 표만 같은 해석 코드로 기본값 읽기
@@ -67,7 +71,7 @@ public static class SpecParser
             return null;
         }
         return rows.Select(row => new GradeRow(row.Grade, row.Rarity, row.Label, row.DisplayColor,
-            row.UsesMarketPrice ? GradePrice.Market(row.Price.Value) : GradePrice.Fixed(row.Price.Value))).ToArray();
+            row.UsesMarketPrice ? GradePrice.Market(row.Price.Value, MarketPriceMultiplier, MinMarketPrices.GetValueOrDefault(row.Grade)) : GradePrice.Fixed(row.Price.Value))).ToArray();
     }
 
     private static Dictionary<string, decimal> ReadSettings(string json)
