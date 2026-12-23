@@ -3,7 +3,7 @@ using System.Linq;
 using DG.Tweening;
 using UnityEngine;
 
-// 효과음마다 변형 하나를 무작위로 재생, 씬에 하나만 배치
+// 효과음마다 변형 하나를 무작위로 재생하고 배경음악을 반복, 씬에 하나만 배치
 public sealed class SoundPlayer : MonoBehaviour
 {
     private static SoundPlayer _instance;
@@ -13,6 +13,11 @@ public sealed class SoundPlayer : MonoBehaviour
     // 도중에 끊는 소리 전용, 다른 효과음은 함께 끊기지 않게 분리
     [SerializeField] private AudioSource _chargeSource;
     [SerializeField] private SoundClips[] _sounds;
+
+    // 배경음악, 이 AudioSource에 곡을 넣으면 바로 반복 재생하고 볼륨 값은 100%일 때의 크기
+    [SerializeField] private AudioSource _musicSource;
+
+    private float _musicBaseVolume;
 
     [Serializable]
     private sealed class SoundClips
@@ -31,6 +36,36 @@ public sealed class SoundPlayer : MonoBehaviour
     private void Awake()
     {
         _instance = this;
+        _musicBaseVolume = _musicSource.volume;
+        ApplyVolumes();
+    }
+
+    // 0~1, 바꾸면 바로 들리고 이 브라우저에 저장
+    public static float MusicVolume
+    {
+        get => LocalVolume.Music;
+        set
+        {
+            LocalVolume.Music = value;
+            _instance.ApplyVolumes();
+        }
+    }
+
+    public static float EffectVolume
+    {
+        get => LocalVolume.Effect;
+        set
+        {
+            LocalVolume.Effect = value;
+            _instance.ApplyVolumes();
+        }
+    }
+
+    private void ApplyVolumes()
+    {
+        _musicSource.volume = _musicBaseVolume * LocalVolume.Music;
+        _source.volume = LocalVolume.Effect;
+        _chargeSource.volume = LocalVolume.Effect;
     }
 
     public static void Play(Sound sound)
@@ -71,7 +106,7 @@ public sealed class SoundPlayer : MonoBehaviour
 
     public static void PlayAfter(float seconds, Sound sound)
     {
-        // 게임 시간 배율과 관계없이 기다린 뒤 재생
+        // 연출 트윈과 같은 시간으로 기다린 뒤 재생
         DOVirtual.DelayedCall(seconds, () => Play(sound));
     }
 }

@@ -138,7 +138,7 @@ public sealed class CardGlowView : MonoBehaviour
         var index = grade - FirstGrade;
         _image.sprite = index < _gradeSprites.Length
             ? _gradeSprites[index]
-            : _prismFrames[(int)(Time.unscaledTime / PrismFrameSeconds) % _prismFrames.Length];
+            : _prismFrames[(int)(Time.time / PrismFrameSeconds) % _prismFrames.Length];
     }
 
     private void SetAlpha(float alpha)

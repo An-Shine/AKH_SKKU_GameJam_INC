@@ -85,7 +85,8 @@ public sealed class GameRunner : MonoBehaviour
             Changed?.Invoke();
         }
 
-        if (_saveTiming.Tick(elapsedSeconds))
+        // 일시정지 중에 창을 닫아도 진행이 남게 저장은 멈추지 않기
+        if (_saveTiming.Tick((decimal)Time.unscaledDeltaTime))
         {
             UploadAsync().Forget();
         }
@@ -267,7 +268,7 @@ public sealed class GameRunner : MonoBehaviour
     {
         // 기다리는 동안 로그아웃했으면 엔딩 생략
         var game = Game;
-        await UniTask.Delay(TimeSpan.FromSeconds(seconds), DelayType.UnscaledDeltaTime, cancellationToken: destroyCancellationToken);
+        await UniTask.Delay(TimeSpan.FromSeconds(seconds), cancellationToken: destroyCancellationToken);
         if (Screen == GameScreen.Playing && Game == game)
         {
             Show(GameScreen.Ending, null);

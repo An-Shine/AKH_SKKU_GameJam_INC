@@ -53,14 +53,14 @@ public sealed class SaleResultView : MonoBehaviour
 
     private void Update()
     {
-        // 게임 시간 배율과 관계없이 연출 시간 진행
+        // 일시정지하면 함께 멈추게 게임 시간으로 연출 진행
         if (!_isPlaying)
         {
             return;
         }
 
         var previous = _time;
-        _time += Mathf.Min(Time.unscaledDeltaTime, MaxFrameSeconds);
+        _time += Mathf.Min(Time.deltaTime, MaxFrameSeconds);
         if (_time >= SaleEffect.Duration + _hold)
         {
             Hide();

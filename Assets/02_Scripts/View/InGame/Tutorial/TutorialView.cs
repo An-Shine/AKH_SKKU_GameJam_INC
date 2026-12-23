@@ -159,8 +159,8 @@ public sealed class TutorialView : MonoBehaviour, IDialogueUI
         var isShown = _target != null && !IsStepHidden();
         _dim.gameObject.SetActive(isBlocking || _dim.color.a > 0f);
         _dim.raycastTarget = isBlocking;
-        SetDimAlpha(Mathf.MoveTowards(_dim.color.a, isBlocking && isShown ? _dimAlpha : 0f, Time.unscaledDeltaTime * FadePerSecond));
-        _guide.alpha = isShown ? Mathf.MoveTowards(_guide.alpha, 1f, Time.unscaledDeltaTime * FadePerSecond) : 0f;
+        SetDimAlpha(Mathf.MoveTowards(_dim.color.a, isBlocking && isShown ? _dimAlpha : 0f, Time.deltaTime * FadePerSecond));
+        _guide.alpha = isShown ? Mathf.MoveTowards(_guide.alpha, 1f, Time.deltaTime * FadePerSecond) : 0f;
         _guide.blocksRaycasts = isShown;
         if (isShown)
         {
@@ -267,7 +267,7 @@ public sealed class TutorialView : MonoBehaviour, IDialogueUI
             return;
         }
 
-        _waitSeconds -= Time.unscaledDeltaTime;
+        _waitSeconds -= Time.deltaTime;
         if (_waitSeconds > 0f)
         {
             return;
@@ -444,7 +444,7 @@ public sealed class TutorialView : MonoBehaviour, IDialogueUI
         position = new Vector2(Mathf.Clamp(position.x, -limit.x, limit.x), Mathf.Clamp(position.y, -limit.y, limit.y));
 
         // 손 시범이 없을 때만 대상 쪽으로 한 칸씩 까딱이기
-        var nudge = HasHand() || Time.unscaledTime % NudgeSeconds < NudgeSeconds / 2f ? 0f : Dot;
+        var nudge = HasHand() || Time.time % NudgeSeconds < NudgeSeconds / 2f ? 0f : Dot;
         _balloon.anchoredPosition = position - side * nudge;
         _balloon.sizeDelta = size;
 
@@ -482,7 +482,7 @@ public sealed class TutorialView : MonoBehaviour, IDialogueUI
             var spot = _step == BuyStep ? new Vector2(Mathf.Lerp(area.xMin, area.xMax, 0.8f), area.center.y)
                 : _step == OpenStep || _step == SettleStep ? area.center : RectOf(TopCardRect()).center;
             _handGroup.alpha = 1f;
-            _hand.anchoredPosition = spot - new Vector2(0f, Time.unscaledTime % TapSeconds < TapSeconds / 2f ? 3f * Dot : 0f);
+            _hand.anchoredPosition = spot - new Vector2(0f, Time.time % TapSeconds < TapSeconds / 2f ? 3f * Dot : 0f);
             return;
         }
 
@@ -490,7 +490,7 @@ public sealed class TutorialView : MonoBehaviour, IDialogueUI
         var card = RectOf(TopCardRect());
         var isRight = area.center.x > card.center.x;
         var end = new Vector2(area.center.x, card.center.y);
-        var time = Time.unscaledTime % DragSeconds / DragSeconds;
+        var time = Time.time % DragSeconds / DragSeconds;
         _hand.anchoredPosition = Vector2.Lerp(card.center, end, DOVirtual.EasedValue(0f, 1f, Mathf.InverseLerp(0.15f, 0.7f, time), Ease.InOutCubic));
         _handGroup.alpha = Mathf.Min(Mathf.InverseLerp(0f, 0.1f, time), Mathf.InverseLerp(1f, 0.88f, time));
 

@@ -3,9 +3,8 @@ using System.Globalization;
 using System.Linq;
 using TMPro;
 using UnityEngine;
-using UnityEngine.UI;
 
-// 보유금과 누적 판매액, 다음 팩 해금(모두 해금하면 판매 엔딩)까지의 막대, 안내 문구와 로그아웃 버튼
+// 보유금과 누적 판매액, 다음 팩 해금(모두 해금하면 판매 엔딩)까지의 막대, 안내 문구
 public sealed class HudView : MonoBehaviour
 {
     // 도트 한 개의 화면 크기
@@ -24,7 +23,6 @@ public sealed class HudView : MonoBehaviour
     // 문구가 있을 때만 보이는 종이띠
     [SerializeField] private GameObject _notice;
     [SerializeField] private TMP_Text _noticeLabel;
-    [SerializeField] private Button _signOutButton;
     [SerializeField] private Color _arriveColor = new Color(1f, 0.89f, 0.54f);
 
     // 판매 연출에서 아직 동전이 닿지 않아 표시를 미룬 금액
@@ -42,8 +40,7 @@ public sealed class HudView : MonoBehaviour
 
     private void OnEnable()
     {
-        // 버튼과 화면 갱신 연결
-        _signOutButton.onClick.AddListener(_runner.SignOut);
+        // 화면 갱신 연결
         _runner.Changed += Refresh;
         Refresh();
     }
@@ -51,7 +48,6 @@ public sealed class HudView : MonoBehaviour
     private void OnDisable()
     {
         // 연결 해제
-        _signOutButton.onClick.RemoveListener(_runner.SignOut);
         _runner.Changed -= Refresh;
     }
 
@@ -97,6 +93,5 @@ public sealed class HudView : MonoBehaviour
         // 저장 실패나 로그아웃 실패 안내
         _noticeLabel.text = _runner.Message ?? (_runner.IsSaveFailed ? "저장 실패" : "");
         _notice.SetActive(_noticeLabel.text != "");
-        _signOutButton.interactable = !_runner.IsBusy;
     }
 }
