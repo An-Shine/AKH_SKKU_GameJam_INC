@@ -5,7 +5,7 @@ internal static class DefaultSpecJson
         {""pack_order"":1,""name"":""레어 팩"",""normal_grade"":3,""hit_grade"":5,""base_hit_probability"":0.03,""target_ratio"":1.34,""unlock_multiplier"":null,""grade_counts"":{""1"":20,""2"":15,""3"":10,""5"":5}},
         {""pack_order"":2,""name"":""에픽 팩"",""normal_grade"":4,""hit_grade"":6,""base_hit_probability"":0.03,""target_ratio"":1.27,""unlock_multiplier"":5,""grade_counts"":{""2"":20,""3"":15,""4"":10,""6"":5}},
         {""pack_order"":3,""name"":""유니크 팩"",""normal_grade"":5,""hit_grade"":7,""base_hit_probability"":0.025,""target_ratio"":1.26,""unlock_multiplier"":7,""grade_counts"":{""3"":20,""4"":15,""5"":10,""7"":5}},
-        {""pack_order"":4,""name"":""레전더리 팩"",""normal_grade"":6,""hit_grade"":8,""base_hit_probability"":0.02,""target_ratio"":1.23,""unlock_multiplier"":12,""grade_counts"":{""4"":20,""5"":15,""6"":10,""8"":5}},
+        {""pack_order"":4,""name"":""레전더리 팩"",""normal_grade"":6,""hit_grade"":8,""base_hit_probability"":0.02,""target_ratio"":1.23,""unlock_multiplier"":12,""grade_counts"":{""4"":30,""5"":15,""6"":15,""8"":5}},
         {""pack_order"":5,""name"":""미스틱 팩"",""normal_grade"":7,""hit_grade"":8,""base_hit_probability"":0.05,""target_ratio"":1.19,""unlock_multiplier"":16,""grade_counts"":{""5"":30,""6"":20,""7"":15,""8"":8}}]";
 
     public const string Grades = @"[

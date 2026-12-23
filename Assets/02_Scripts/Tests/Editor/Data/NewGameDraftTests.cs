@@ -104,7 +104,7 @@ public class NewGameDraftTests
     }
 
     [Test]
-    public void 등급_1부터_8의_카드풀_장수는_20_35_45_45_60_35_20_13이다()
+    public void 등급_1부터_8의_카드풀_장수는_20_35_45_55_60_40_20_13이다()
     {
         // 준비: 후보가 넉넉한 초안
         var draft = CreateDraft();
@@ -113,11 +113,11 @@ public class NewGameDraftTests
         var counts = Enumerable.Range(1, 8).Select(grade => draft.CardPoolByGrade[grade].Count).ToArray();
 
         // 확인: 팩별 수록 수의 합
-        Assert.That(counts, Is.EqualTo(new[] { 20, 35, 45, 45, 60, 35, 20, 13 }));
+        Assert.That(counts, Is.EqualTo(new[] { 20, 35, 45, 55, 60, 40, 20, 13 }));
     }
 
     [Test]
-    public void 모든_등급의_카드풀_ID를_모으면_273개가_서로_다르다()
+    public void 모든_등급의_카드풀_ID를_모으면_288개가_서로_다르다()
     {
         // 준비: 후보가 넉넉한 초안
         var draft = CreateDraft();
@@ -125,8 +125,8 @@ public class NewGameDraftTests
         // 실행: 모든 등급의 ID 모으기
         var ids = draft.CardPoolByGrade.Values.SelectMany(cards => cards).Select(card => card.Id).ToList();
 
-        // 확인: 전체 수와 서로 다른 수 모두 273
-        Assert.That(new[] { ids.Count, ids.Distinct().Count() }, Is.EqualTo(new[] { 273, 273 }));
+        // 확인: 전체 수와 서로 다른 수 모두 288
+        Assert.That(new[] { ids.Count, ids.Distinct().Count() }, Is.EqualTo(new[] { 288, 288 }));
     }
 
     [Test]
@@ -256,7 +256,7 @@ public class NewGameDraftTests
         var counts = game.Packs.Select(pack => string.Join(" ", Enumerable.Range(1, 8)
             .Where(grade => pack.Cards.CardsOf(grade).Count > 0)
             .Select(grade => $"{grade}:{pack.Cards.CardsOf(grade).Count}")));
-        Assert.That(counts, Is.EqualTo(new[] { "1:20 2:15 3:10 5:5", "2:20 3:15 4:10 6:5", "3:20 4:15 5:10 7:5", "4:20 5:15 6:10 8:5", "5:30 6:20 7:15 8:8" }));
+        Assert.That(counts, Is.EqualTo(new[] { "1:20 2:15 3:10 5:5", "2:20 3:15 4:10 6:5", "3:20 4:15 5:10 7:5", "4:30 5:15 6:15 8:5", "5:30 6:20 7:15 8:8" }));
     }
 
     [Test]
@@ -285,8 +285,8 @@ public class NewGameDraftTests
         var ids = game.Packs.SelectMany(pack => Enumerable.Range(1, 8).SelectMany(grade => pack.Cards.CardsOf(grade)))
             .Select(card => card.Id).ToList();
 
-        // 확인: 수록 장수의 합과 서로 다른 카드 수 모두 273
-        Assert.That(new[] { ids.Count, ids.Distinct().Count() }, Is.EqualTo(new[] { 273, 273 }));
+        // 확인: 수록 장수의 합과 서로 다른 카드 수 모두 288
+        Assert.That(new[] { ids.Count, ids.Distinct().Count() }, Is.EqualTo(new[] { 288, 288 }));
     }
 
     [Test]
