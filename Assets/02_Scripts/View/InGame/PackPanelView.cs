@@ -1,4 +1,4 @@
-using System.Globalization;
+using System.Linq;
 using DG.Tweening;
 using TMPro;
 using UnityEngine;
@@ -43,6 +43,8 @@ public sealed class PackPanelView : MonoBehaviour
     // 누를 수 없는 이유마다 다른 버튼 그림
     [SerializeField] private Sprite _shortMoneySprite;
     [SerializeField] private Sprite _lockedSprite;
+    [SerializeField] private Color _dexColor = new Color(0.18f, 0.48f, 0.29f);
+    [SerializeField] private Color _unlockColor = new Color(0.54f, 0.11f, 0.14f);
     [SerializeField] private Color _lockedPackColor = new Color(0.55f, 0.42f, 0.38f);
 
     private UnityAction[] _buyActions;
@@ -112,7 +114,7 @@ public sealed class PackPanelView : MonoBehaviour
             return;
         }
 
-        // 해금 전에는 필요한 누적 판매액, 해금 뒤에는 지금 히트 확률 표시
+        // 해금 전에는 필요한 누적 판매액, 해금 뒤에는 도감에 모은 비율 표시
         var game = _runner.Game;
         var isNewGame = _game != game;
         _game = game;
@@ -123,8 +125,9 @@ public sealed class PackPanelView : MonoBehaviour
             _nameLabels[i].text = _runner.Spec.Packs[i].Name;
             _priceLabels[i].text = MoneyText.Format(price.Price);
             _gradeLabels[i].text = isUnlocked
-                ? "히트 " + (game.HitChance(i) * 100m).ToString("0.0", CultureInfo.InvariantCulture) + "%"
+                ? "도감 " + DexPercent(game, i) + "%"
                 : "해금 " + MoneyText.Format(price.UnlockCost.GetValueOrDefault());
+            _gradeLabels[i].color = isUnlocked ? _dexColor : _unlockColor;
             _buyButtons[i].interactable = isUnlocked && game.Money >= price.Price;
             _buyLabels[i].text = isUnlocked ? "구매" : "잠김";
             var sprites = _buyButtons[i].spriteState;
@@ -138,6 +141,13 @@ public sealed class PackPanelView : MonoBehaviour
 
             _wasUnlocked[i] = isUnlocked;
         }
+    }
+
+    private int DexPercent(Game game, int packIndex)
+    {
+        // 다 모았을 때만 100%가 되게 내림
+        var cards = _runner.Spec.Grades.SelectMany(row => game.Packs[packIndex].Cards.CardsOf(row.Grade)).ToList();
+        return cards.Count(card => game.Dex.IsRegistered(card.Id)) * 100 / cards.Count;
     }
 
     private void ShowFever(int packIndex, bool isUnlocked, float seconds)

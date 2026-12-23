@@ -1,0 +1,198 @@
+using System.Globalization;
+using System.Linq;
+using DG.Tweening;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+// 마우스를 올린 팩의 수록 등급과 5번째 카드 등급, 현재 히트 확률을 보여 주는 안내판
+public sealed class PackTipView : MonoBehaviour
+{
+    private const int NoPack = -1;
+    private const int PrismGrade = 8;
+    private const float ShowSeconds = 0.14f;
+    private const float HideSeconds = 0.1f;
+    private const float HiddenScale = 0.97f;
+
+    // 안내판이 넘지 않는 화면 위아래 여백과 화살촉에서 위 끝까지의 기본 거리
+    private const float TopMargin = 196f;
+    private const float BottomMargin = 24f;
+    private const float PointerOffset = 96f;
+    private const float PointerMinOffset = 32f;
+
+    [SerializeField] private GameRunner _runner;
+    [SerializeField] private TableView _table;
+    [SerializeField] private RectTransform _panel;
+    [SerializeField] private CanvasGroup _group;
+    [SerializeField] private RectTransform _pointer;
+    [SerializeField] private TMP_Text _nameLabel;
+    [SerializeField] private TMP_Text _priceLabel;
+    [SerializeField] private TMP_Text _chanceLabel;
+
+    // 수록 등급 한 줄씩, 히트 표시는 히트 등급 줄로 이동
+    [SerializeField] private RectTransform[] _rows;
+    [SerializeField] private Image[] _rowCards;
+    [SerializeField] private TMP_Text[] _rowGrades;
+    [SerializeField] private TMP_Text[] _rowNames;
+    [SerializeField] private TMP_Text[] _rowCounts;
+    [SerializeField] private RectTransform _hitTag;
+
+    // 5번째 카드의 평소와 히트 순서
+    [SerializeField] private Image[] _slotCards;
+    [SerializeField] private TMP_Text[] _slotNames;
+    [SerializeField] private TMP_Text[] _slotNameShadows;
+    [SerializeField] private TMP_Text[] _slotGrades;
+    [SerializeField] private Image _hitHalo;
+
+    // 1등급부터의 카드 그림과 히트 카드 둘레의 빛 색
+    [SerializeField] private Sprite[] _smallCards;
+    [SerializeField] private Sprite[] _bigCards;
+    [SerializeField] private Color[] _haloColors;
+    [SerializeField] private Color _countColor = new Color(0.23f, 0.11f, 0.14f);
+    [SerializeField] private Color _completeColor = new Color(0.18f, 0.48f, 0.29f);
+
+    private RectTransform _target;
+    private int _packIndex = NoPack;
+    private bool _isShown;
+
+    private void OnEnable()
+    {
+        // 닫힌 상태로 시작
+        _runner.Changed += Refresh;
+        _group.alpha = 0f;
+    }
+
+    private void OnDisable()
+    {
+        // 연결과 잔여 트윈 정리
+        _runner.Changed -= Refresh;
+        _group.DOKill();
+        _panel.DOKill();
+        _packIndex = NoPack;
+        _isShown = false;
+    }
+
+    private void LateUpdate()
+    {
+        // 팩을 가리키는 동안 표시하되, 개봉 중에는 카드를 가리지 않게 닫아 두기
+        var canShow = _packIndex != NoPack && _runner.Screen == GameScreen.Playing && !_table.IsOpening;
+        if (_isShown != canShow)
+        {
+            Fade(canShow);
+        }
+
+        // 목록을 끌거나 접는 동안에도 팩을 따라가기
+        if (_isShown)
+        {
+            Place();
+        }
+    }
+
+    public void Show(int packIndex, RectTransform target)
+    {
+        // 이미 열려 있으면 내용만 교체
+        _packIndex = packIndex;
+        _target = target;
+        Refresh();
+    }
+
+    public void Hide(int packIndex)
+    {
+        // 이미 다른 팩을 가리키고 있으면 그대로 두기
+        if (_packIndex == packIndex)
+        {
+            _packIndex = NoPack;
+        }
+    }
+
+    private void Fade(bool isShown)
+    {
+        _isShown = isShown;
+        _group.DOKill();
+        if (!isShown)
+        {
+            _group.DOFade(0f, HideSeconds).SetUpdate(true);
+            return;
+        }
+
+        // 사라지던 중에 다시 열리면 움직임 없이 바로 표시
+        Refresh();
+        var isInstant = _group.alpha > 0f;
+        _panel.DOKill();
+        _panel.localScale = Vector3.one * (isInstant ? 1f : HiddenScale);
+        _panel.DOScale(1f, ShowSeconds).SetEase(Ease.OutCubic).SetUpdate(true);
+        _group.DOFade(1f, isInstant ? 0f : ShowSeconds).SetUpdate(true);
+    }
+
+    private void Place()
+    {
+        // 팩 높이에 맞추되 화면을 벗어나지 않는 위쪽 끝 구하기
+        var parent = ((RectTransform)_panel.parent).rect;
+        var targetY = _panel.parent.InverseTransformPoint(_target.TransformPoint(_target.rect.center)).y;
+        var height = _panel.rect.height;
+        var top = Mathf.Clamp(targetY + PointerOffset, parent.yMin + BottomMargin + height, parent.yMax - TopMargin);
+        var offset = Mathf.Clamp(top - targetY, PointerMinOffset, height - PointerMinOffset);
+
+        // 화살촉 자리를 기준점으로 삼아 팩 쪽에서 커지게 하기
+        _panel.pivot = new Vector2(0f, 1f - offset / height);
+        _panel.localPosition = new Vector3(_panel.localPosition.x, top - offset, 0f);
+        _pointer.anchoredPosition = new Vector2(_pointer.anchoredPosition.x, -offset);
+    }
+
+    private void Refresh()
+    {
+        // 열려 있을 때만 갱신
+        if (!_isShown || _packIndex == NoPack || _runner.Screen != GameScreen.Playing)
+        {
+            return;
+        }
+
+        var game = _runner.Game;
+        var pack = game.Packs[_packIndex];
+        _nameLabel.text = _runner.Spec.Packs[_packIndex].Name;
+        _priceLabel.text = MoneyText.Format(pack.Price.Price);
+        _chanceLabel.text = (game.HitChance(_packIndex) * 100m).ToString("0.0", CultureInfo.InvariantCulture) + "%";
+
+        // 수록 등급마다 도감에 모은 수 (shortcut: 줄이 4개라 한 팩에 등급이 5개 이상이면 뒤쪽은 숨음, 그런 팩을 만들면 줄 추가)
+        var grades = _runner.Spec.Grades.Where(row => pack.Cards.CardsOf(row.Grade).Count > 0).ToList();
+        for (int i = 0; i < _rows.Length; i++)
+        {
+            _rows[i].gameObject.SetActive(i < grades.Count);
+            if (i >= grades.Count)
+            {
+                continue;
+            }
+
+            var cards = pack.Cards.CardsOf(grades[i].Grade);
+            var registered = cards.Count(card => game.Dex.IsRegistered(card.Id));
+            _rowCards[i].sprite = _smallCards[grades[i].Grade - 1];
+            _rowGrades[i].text = grades[i].Grade + "등급";
+            _rowNames[i].text = grades[i].Label;
+            _rowCounts[i].text = registered + "/" + cards.Count;
+            _rowCounts[i].color = registered == cards.Count ? _completeColor : _countColor;
+            if (grades[i].Grade == pack.Slots.HitGrade)
+            {
+                _hitTag.anchoredPosition = new Vector2(_hitTag.anchoredPosition.x, _rows[i].anchoredPosition.y);
+            }
+        }
+
+        // 5번째 카드의 평소 등급과 히트 등급
+        ShowSlot(0, pack.Slots.NormalGrade);
+        ShowSlot(1, pack.Slots.HitGrade);
+        _hitHalo.color = _haloColors[pack.Slots.HitGrade - 1];
+    }
+
+    private void ShowSlot(int slot, int grade)
+    {
+        // 등급 색 카드와 약자, 등급 숫자
+        _slotCards[slot].sprite = _bigCards[grade - 1];
+        _slotNames[slot].text = _runner.Spec.Grades[grade - 1].Label;
+        _slotNameShadows[slot].text = _slotNames[slot].text;
+
+        // 밝은 프리즘 카드에서만 글자와 그림자 색 맞바꾸기
+        var isPrism = grade == PrismGrade;
+        _slotNames[slot].color = isPrism ? _countColor : Color.white;
+        _slotNameShadows[slot].color = isPrism ? Color.white : _countColor;
+        _slotGrades[slot].text = grade + "등급";
+    }
+}

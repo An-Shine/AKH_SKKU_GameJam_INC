@@ -115,6 +115,9 @@ public sealed class TableView : MonoBehaviour
             .SetLink(card.gameObject);
     }
 
+    // 확대한 팩을 뜯는 순간부터 마지막 카드가 자리로 옮겨질 때까지
+    public bool IsOpening => _isPackEnlarged || _cards.Count > 0 || _movingCard != null || (_packOpening && _packOpening.IsPlaying);
+
     public bool CanDrag(CardView card)
     {
         // 선택을 기다리는 히트 카드만 허용
