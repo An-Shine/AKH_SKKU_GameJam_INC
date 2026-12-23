@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
 
 // 팩 하나를 열어 카드 5장 내기 (앞 4장은 등급 표, 5번째는 히트 슬롯)
 public static class PackOpener
@@ -10,12 +11,15 @@ public static class PackOpener
     // 수록하지 않은 카드가 나오는 첫 팩의 순서 (0부터, 유니크 팩)
     public const int FirstUnknownPackOrder = 2;
 
+    // 아직 안 나온 카드부터 주는 첫 팩의 순서 (0부터, 레전더리 팩)
+    public const int FirstNoRepeatPackOrder = 3;
+
     // 평소 등급 몫에서 0.7%를 떼어 낸 판정 구간
     private const int UnknownRollStart = 9900;
     private const int UnknownRollEnd = 9970;
 
-    // hitChance: 0~1
-    public static IReadOnlyList<OpenedCard> Open(PackSlots slots, PackCardList cards, decimal hitChance, IRandomSource random, bool hasUnknown = false)
+    // hitChance: 0~1 / drawnIds: 이미 나온 카드 ID, 주면 안 나온 카드부터 뽑아 기록
+    public static IReadOnlyList<OpenedCard> Open(PackSlots slots, PackCardList cards, decimal hitChance, IRandomSource random, bool hasUnknown = false, ICollection<string> drawnIds = null)
     {
         // 슬롯 구성·수록 목록·난수 없음 거부
         if (slots == null)
@@ -44,7 +48,7 @@ public static class PackOpener
         for (int i = 0; i < PackSlots.FrontCardCount; i++)
         {
             var grade = slots.FrontGrades[random.Next(slots.FrontGrades.Count)];
-            opened.Add(new OpenedCard(PickCard(cards, grade, random), grade, false));
+            opened.Add(new OpenedCard(PickCard(cards, grade, random, drawnIds), grade, false));
         }
 
         // 히트 판정 (확률이 0이나 1이어도 늘 한 번 굴리기)
@@ -58,12 +62,12 @@ public static class PackOpener
 
         // 히트면 히트 등급, 아니면 평소 등급에서 카드 하나
         var hitSlotGrade = isHit ? slots.HitGrade : slots.NormalGrade;
-        opened.Add(new OpenedCard(PickCard(cards, hitSlotGrade, random), hitSlotGrade, isHit));
+        opened.Add(new OpenedCard(PickCard(cards, hitSlotGrade, random, drawnIds), hitSlotGrade, isHit));
         return opened;
     }
 
     // 기획 표의 팩 순서와 저장된 확정 사용 여부로 튜토리얼 히트 적용
-    public static IReadOnlyList<OpenedCard> Open(PackSlots slots, PackCardList cards, decimal hitChance, IRandomSource random, int packOrder, int tutorialHitPackOrder, bool tutorialHitUsed, out bool tutorialHitConsumed)
+    public static IReadOnlyList<OpenedCard> Open(PackSlots slots, PackCardList cards, decimal hitChance, IRandomSource random, int packOrder, int tutorialHitPackOrder, bool tutorialHitUsed, out bool tutorialHitConsumed, ICollection<string> drawnIds = null)
     {
         // 강제 확정으로 가려질 수 있는 입력 확률 범위 검사
         tutorialHitConsumed = false;
@@ -74,7 +78,7 @@ public static class PackOpener
 
         // 설정된 대상 팩의 미사용 확정만 히트 확률 1로 적용
         var forceHit = packOrder == tutorialHitPackOrder && !tutorialHitUsed;
-        var opened = Open(slots, cards, forceHit ? 1m : hitChance, random, packOrder >= FirstUnknownPackOrder);
+        var opened = Open(slots, cards, forceHit ? 1m : hitChance, random, packOrder >= FirstUnknownPackOrder, packOrder >= FirstNoRepeatPackOrder ? drawnIds : null);
 
         // 개봉 성공 뒤 이번 호출의 확정 소비 알림
         tutorialHitConsumed = forceHit;
@@ -82,7 +86,7 @@ public static class PackOpener
     }
 
     // 그 등급 수록 카드 하나 뽑기
-    private static CardCandidate PickCard(PackCardList cards, int grade, IRandomSource random)
+    private static CardCandidate PickCard(PackCardList cards, int grade, IRandomSource random, ICollection<string> drawnIds)
     {
         // 수록 카드 없는 등급 거부
         var gradeCards = cards.CardsOf(grade);
@@ -91,7 +95,27 @@ public static class PackOpener
             throw new ArgumentException($"{grade}등급 수록 카드가 없음", nameof(cards));
         }
 
-        // 수록 목록에서 난수 index로 하나
-        return gradeCards[random.Next(gradeCards.Count)];
+        // 기록을 받지 않으면 수록 목록에서 난수 index로 하나
+        if (drawnIds == null)
+        {
+            return gradeCards[random.Next(gradeCards.Count)];
+        }
+
+        // 그 등급이 모두 나왔으면 기록을 지우고 처음부터
+        var freshCards = gradeCards.Where(card => !drawnIds.Contains(card.Id)).ToList();
+        if (freshCards.Count == 0)
+        {
+            foreach (var card in gradeCards)
+            {
+                drawnIds.Remove(card.Id);
+            }
+
+            freshCards.AddRange(gradeCards);
+        }
+
+        // 안 나온 카드 중 하나를 뽑아 기록
+        var picked = freshCards[random.Next(freshCards.Count)];
+        drawnIds.Add(picked.Id);
+        return picked;
     }
 }

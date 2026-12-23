@@ -23,6 +23,7 @@ public sealed class Game
     private readonly int _autoProcessPackIndex;
     private readonly int[] _feverCounts;
     private readonly int[] _itemLevels = new int[ItemShop.ItemCount];
+    private readonly HashSet<string> _drawnIds = new HashSet<string>(StringComparer.Ordinal);
     private readonly List<Tutorial> _pendingTutorials = new List<Tutorial>();
     private readonly BestCardTracker _bestCardTracker = new BestCardTracker();
 
@@ -144,6 +145,7 @@ public sealed class Game
             SellBasket = Dex.SellBasket.Select(ToOpenedCardSave).ToList(),
             FeverCounts = _feverCounts.ToList(),
             ItemLevels = _itemLevels.ToList(),
+            DrawnIds = _drawnIds.ToList(),
             TutorialHitUsed = TutorialHitUsed,
             PurchasedPackCount = PurchasedPackCount,
             PendingTutorials = _pendingTutorials.ToList(),
@@ -238,6 +240,9 @@ public sealed class Game
         // 안내가 없던 세이브는 이미 진행 중인 판이라 안내 생략
         game._pendingTutorials.AddRange(save.PendingTutorials ?? new List<Tutorial>());
 
+        // 나온 카드 기록이 없던 세이브는 등록한 카드를 나온 것으로 처리
+        game._drawnIds.UnionWith(save.DrawnIds ?? save.RegisteredIds);
+
         // 아이템이 없던 세이브는 0단계부터 시작
         save.ItemLevels?.CopyTo(game._itemLevels);
 
@@ -330,6 +335,7 @@ public sealed class Game
             && save.RegisteredIds != null
             && save.RegisteredIds.Distinct().Count() == save.RegisteredIds.Count
             && save.RegisteredIds.All(id => ListedCards(save.Packs).Any(card => card.Id == id))
+            && (save.DrawnIds == null || save.DrawnIds.All(id => ListedCards(save.Packs).Any(card => card.Id == id)))
             && save.SellBasket != null
             && save.SellBasket.All(card => card != null && (IsUnknown(card) || IsListed(save.Packs, card.Card, card.Grade)))
             && (save.BestCard == null
@@ -582,7 +588,7 @@ public sealed class Game
         int packIndex = reservations[0];
         var pack = _packs[packIndex];
         var slots = new PackSlots(FrontGrades(packIndex), pack.Slots.NormalGrade, pack.Slots.HitGrade, pack.Slots.BaseHitChance);
-        var opened = PackOpener.Open(slots, pack.Cards, HitChance(packIndex), _random, packIndex, _tutorialHitPackIndex, TutorialHitUsed, out bool consumed);
+        var opened = PackOpener.Open(slots, pack.Cards, HitChance(packIndex), _random, packIndex, _tutorialHitPackIndex, TutorialHitUsed, out bool consumed, _drawnIds);
 
         // 개봉 성공 뒤 예약 출고와 현재 처리 상태 확정
         _economy.TryTakeReservation(out _);

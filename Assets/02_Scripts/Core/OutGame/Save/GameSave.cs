@@ -50,6 +50,9 @@ public sealed class GameSave
     // ShopItem 순서대로 산 단계, 아이템을 넣기 전의 세이브는 null
     public List<int> ItemLevels { get; set; }
 
+    // 레전더리·미스틱 팩에서 이미 나온 카드 ID, 기록하기 전의 세이브는 null
+    public List<string> DrawnIds { get; set; }
+
     public bool TutorialHitUsed { get; set; }
 
     // 지금까지 산 팩 수, 세기 전의 세이브는 0
