@@ -73,7 +73,7 @@ public sealed class LoadingView : MonoBehaviour
     private string TitleOf(LoadingStep step)
     {
         // 새 게임을 준비할 때는 하는 일 표시
-        return step == LoadingStep.Images ? "카드 그림 받는 중" : _runner.Message ?? "불러오는 중";
+        return step == LoadingStep.Images ? "작업대 정리하는 중" : _runner.Message ?? "불러오는 중";
     }
 
     private void RefreshPacks(bool isFailed)

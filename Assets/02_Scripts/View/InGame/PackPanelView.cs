@@ -155,7 +155,7 @@ public sealed class PackPanelView : MonoBehaviour
     {
         // 해금한 팩만 게이지를 도트 칸 단위로 채우고, 가득 차면 숫자 대신 확정 표시
         var count = _game.FeverCount(packIndex);
-        var limit = _game.Packs[packIndex].Slots.FeverLimit;
+        var limit = _game.FeverLimit(packIndex);
         var isFull = _game.IsFeverFull(packIndex);
         var isShown = isUnlocked && limit > 0;
         _feverGauges[packIndex].SetActive(isShown);

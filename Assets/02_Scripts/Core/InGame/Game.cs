@@ -22,6 +22,7 @@ public sealed class Game
     private readonly decimal _salesEndingAmount;
     private readonly int _autoProcessPackIndex;
     private readonly int[] _feverCounts;
+    private readonly int[] _itemLevels = new int[ItemShop.ItemCount];
     private readonly BestCardTracker _bestCardTracker = new BestCardTracker();
 
     public Game(IReadOnlyList<GamePack> packs, IReadOnlyDictionary<string, decimal> cardValues,
@@ -141,6 +142,7 @@ public sealed class Game
             RegisteredIds = Dex.RegisteredIds.ToList(),
             SellBasket = Dex.SellBasket.Select(ToOpenedCardSave).ToList(),
             FeverCounts = _feverCounts.ToList(),
+            ItemLevels = _itemLevels.ToList(),
             TutorialHitUsed = TutorialHitUsed,
             BestCard = BestCard is BestCard best
                 ? new BestCardSave
@@ -229,10 +231,13 @@ public sealed class Game
         game.Progress.Restore(save.SalesEndingAchieved);
         game.TutorialHitUsed = save.TutorialHitUsed;
 
+        // 아이템이 없던 세이브는 0단계부터 시작
+        save.ItemLevels?.CopyTo(game._itemLevels);
+
         // 게이지는 지금 천장까지만 되돌리고, 게이지가 없던 세이브는 0부터 시작
         for (int i = 0; save.FeverCounts != null && i < save.FeverCounts.Count; i++)
         {
-            game._feverCounts[i] = Math.Min(save.FeverCounts[i], game._packs[i].Slots.FeverLimit);
+            game._feverCounts[i] = Math.Min(save.FeverCounts[i], game.FeverLimit(i));
         }
 
         if (save.BestCard != null)
@@ -310,6 +315,9 @@ public sealed class Game
             && save.Reservations.All(packIndex => IsPackIndex(save, packIndex))
             && (save.FeverCounts == null
                 || (save.FeverCounts.Count == save.Packs.Count && save.FeverCounts.All(count => count >= 0)))
+            && (save.ItemLevels == null
+                || (save.ItemLevels.Count == ItemShop.ItemCount
+                    && save.ItemLevels.Select((level, index) => level >= 0 && level <= ItemShop.MaxLevel((ShopItem)index)).All(isValid => isValid)))
             && save.RegisteredIds != null
             && save.RegisteredIds.Distinct().Count() == save.RegisteredIds.Count
             && save.RegisteredIds.All(id => ListedCards(save.Packs).Any(card => card.Id == id))
@@ -393,11 +401,61 @@ public sealed class Game
 
     public decimal IncomeRemainderSeconds => _economy.IncomeRemainderSeconds;
 
-    // 바구니에 든 카드값 합계, 도감 완성 보너스 제외
+    // 바구니에 든 카드값 합계, 판매 보너스 제외
     public decimal SellBasketAmount => _economy.AmountOf(Dex, _cardValues, _packCards, 0m);
 
-    // 지금 정산하면 카드값에 더할 도감 완성 보너스 비율 (0.2면 +20%)
+    // 도감 완성 보너스 비율 (0.2면 +20%)
     public decimal CompletionBonusRate => _packCards.Count(Dex.IsPackComplete) * _completionBonusPerPack;
+
+    // 단골 손님의 판매 보너스 비율
+    private decimal ItemBonusRate => ItemLevel(ShopItem.RegularCustomer) * ItemShop.SaleBonusPerLevel;
+
+    // 지금 정산하면 카드값에 더할 전체 보너스 비율, 도감 완성과 단골 손님의 합
+    public decimal SaleBonusRate => CompletionBonusRate + ItemBonusRate;
+
+    // 저금통이 지급마다 더하는 자동 수익
+    private decimal ItemIncome => ItemLevel(ShopItem.PiggyBank) * ItemShop.IncomePerLevel;
+
+    // 지금 등록 수와 저금통으로 한 번에 받는 자동 수익
+    public decimal IncomePerInterval(PassiveIncomeSpec spec)
+    {
+        return spec.AmountFor(Dex.RegisteredIds.Count) + ItemIncome;
+    }
+
+    public int ItemLevel(ShopItem item)
+    {
+        return _itemLevels[(int)item];
+    }
+
+    public bool TryBuyItem(ShopItem item)
+    {
+        // 클리어한 판이거나 끝까지 샀거나 돈이 모자라면 상태 변경 없이 중단
+        var price = ItemShop.NextPrice(item, ItemLevel(item));
+        if (!CanPlay || price == null || !_economy.TrySpend(price.Value))
+        {
+            return false;
+        }
+
+        // 단계를 올리고, 천장이 줄었으면 게이지도 새 천장까지만 남기기
+        _itemLevels[(int)item]++;
+        for (int i = 0; i < _feverCounts.Length; i++)
+        {
+            _feverCounts[i] = Math.Min(_feverCounts[i], FeverLimit(i));
+        }
+        return true;
+    }
+
+    // 부적을 반영한 앞 4장의 등급 표
+    public IReadOnlyList<int> FrontGrades(int packIndex)
+    {
+        return ItemShop.FrontGrades(_packs[packIndex].Slots.FrontGrades, ItemLevel(ShopItem.LuckyCharm));
+    }
+
+    // 부스터를 반영한 Fever 천장, 0이면 천장 없음
+    public int FeverLimit(int packIndex)
+    {
+        return ItemShop.FeverLimit(_packs[packIndex].Slots.FeverLimit, ItemLevel(ShopItem.FeverBooster));
+    }
 
     public decimal CardValue(string cardId)
     {
@@ -429,7 +487,7 @@ public sealed class Game
     {
         // 천장이 0이면 확정 없음
         int count = FeverCount(packIndex);
-        return count > 0 && count >= _packs[packIndex].Slots.FeverLimit;
+        return count > 0 && count >= FeverLimit(packIndex);
     }
 
     public decimal Tick(decimal elapsedSeconds, PassiveIncomeSpec spec)
@@ -449,7 +507,7 @@ public sealed class Game
         }
 
         // 실제 도감 등록 종류 수로 경과 시간의 자동 수익 처리
-        return _economy.Tick(elapsedSeconds, Dex.RegisteredIds.Count, spec);
+        return _economy.Tick(elapsedSeconds, Dex.RegisteredIds.Count, spec, ItemIncome);
     }
 
     public bool IsUnlocked(int packIndex)
@@ -479,10 +537,11 @@ public sealed class Game
             return false;
         }
 
-        // 게이지와 튜토리얼 확정을 기존 개봉 규칙에 전달
+        // 부적을 반영한 등급 표와 게이지, 튜토리얼 확정을 기존 개봉 규칙에 전달
         int packIndex = reservations[0];
         var pack = _packs[packIndex];
-        var opened = PackOpener.Open(pack.Slots, pack.Cards, HitChance(packIndex), _random, packIndex, _tutorialHitPackIndex, TutorialHitUsed, out bool consumed);
+        var slots = new PackSlots(FrontGrades(packIndex), pack.Slots.NormalGrade, pack.Slots.HitGrade, pack.Slots.BaseHitChance);
+        var opened = PackOpener.Open(slots, pack.Cards, HitChance(packIndex), _random, packIndex, _tutorialHitPackIndex, TutorialHitUsed, out bool consumed);
 
         // 개봉 성공 뒤 예약 출고와 현재 처리 상태 확정
         _economy.TryTakeReservation(out _);
@@ -548,8 +607,8 @@ public sealed class Game
             return 0m;
         }
 
-        // 현재 도감 완성에 따른 전체 바구니 정산
-        decimal amount = _economy.Settle(Dex, _cardValues, _packCards, _completionBonusPerPack);
+        // 도감 완성과 단골 손님 보너스를 더한 전체 바구니 정산
+        decimal amount = _economy.Settle(Dex, _cardValues, _packCards, _completionBonusPerPack, ItemBonusRate);
         EvaluateProgress();
         return amount;
     }
@@ -566,7 +625,7 @@ public sealed class Game
         if (NextCardIndex == ActiveCards.Count)
         {
             int packIndex = ActivePackIndex.Value;
-            _feverCounts[packIndex] = isHit ? 0 : Math.Min(_feverCounts[packIndex] + 1, _packs[packIndex].Slots.FeverLimit);
+            _feverCounts[packIndex] = isHit ? 0 : Math.Min(_feverCounts[packIndex] + 1, FeverLimit(packIndex));
         }
     }
 }

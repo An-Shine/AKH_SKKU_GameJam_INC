@@ -177,7 +177,7 @@ public sealed class PackTipView : MonoBehaviour
 
             var grade = grades[i].Grade;
             var isHit = grade == pack.Slots.HitGrade;
-            var frontGrades = pack.Slots.FrontGrades;
+            var frontGrades = game.FrontGrades(_packIndex);
             var chance = isHit ? hitChance : (decimal)frontGrades.Count(front => front == grade) / frontGrades.Count;
             _rowCards[i].sprite = _smallCards[grade - 1];
             _rowGrades[i].text = grade + "등급";

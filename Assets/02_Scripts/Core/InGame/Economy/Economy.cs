@@ -66,7 +66,8 @@ public sealed class Economy
         }
     }
 
-    public decimal Tick(decimal elapsedSeconds, int registeredCount, PassiveIncomeSpec spec)
+    // extraPerInterval: 등록 수와 관계없이 지급마다 더하는 금액
+    public decimal Tick(decimal elapsedSeconds, int registeredCount, PassiveIncomeSpec spec, decimal extraPerInterval = 0m)
     {
         // 시간과 기획 표 검사 후 현재 등록 수의 지급 단가 계산
         if (elapsedSeconds < 0m)
@@ -77,7 +78,7 @@ public sealed class Economy
         {
             throw new ArgumentNullException(nameof(spec));
         }
-        decimal perInterval = spec.AmountFor(registeredCount);
+        decimal perInterval = spec.AmountFor(registeredCount) + extraPerInterval;
 
         // 완료된 시간만 간격 수로 환산하고 나머지 이월
         decimal accumulated = IncomeRemainderSeconds + elapsedSeconds;
@@ -102,10 +103,11 @@ public sealed class Economy
         Money += bonus;
     }
 
-    public decimal Settle(Dex dex, IReadOnlyDictionary<string, decimal> cardValues, IReadOnlyList<PackCardList> packCards, decimal completionBonusPerPack)
+    // extraBonusRate: 도감 완성 보너스에 더하는 비율
+    public decimal Settle(Dex dex, IReadOnlyDictionary<string, decimal> cardValues, IReadOnlyList<PackCardList> packCards, decimal completionBonusPerPack, decimal extraBonusRate = 0m)
     {
         // 두 잔액의 범위 확인 후 한 번에 반영
-        decimal amount = AmountOf(dex, cardValues, packCards, completionBonusPerPack);
+        decimal amount = AmountOf(dex, cardValues, packCards, completionBonusPerPack, extraBonusRate);
         decimal money = Money + amount;
         decimal totalSales = TotalSales + amount;
         Money = money;
@@ -115,7 +117,7 @@ public sealed class Economy
     }
 
     // 상태를 바꾸지 않고 지금 정산하면 받을 금액 계산
-    public decimal AmountOf(Dex dex, IReadOnlyDictionary<string, decimal> cardValues, IReadOnlyList<PackCardList> packCards, decimal completionBonusPerPack)
+    public decimal AmountOf(Dex dex, IReadOnlyDictionary<string, decimal> cardValues, IReadOnlyList<PackCardList> packCards, decimal completionBonusPerPack, decimal extraBonusRate = 0m)
     {
         // 정산 전에 입력 목록과 설정 검사
         if (dex == null)
@@ -169,7 +171,7 @@ public sealed class Economy
         }
 
         // 최종 합계만 센트 단위로 반올림
-        return Math.Round(value * (1m + completed * completionBonusPerPack), 2, MidpointRounding.AwayFromZero);
+        return Math.Round(value * (1m + completed * completionBonusPerPack + extraBonusRate), 2, MidpointRounding.AwayFromZero);
     }
 
     public bool IsUnlocked(int packIndex)
@@ -190,6 +192,18 @@ public sealed class Economy
         // 결제한 팩만 예약 뒤에 추가
         _reservations.Enqueue(packIndex);
         Money -= _packPrices[packIndex].Price;
+        return true;
+    }
+
+    public bool TrySpend(decimal amount)
+    {
+        // 잔액 부족이면 상태 변경 없이 중단
+        if (Money < amount)
+        {
+            return false;
+        }
+
+        Money -= amount;
         return true;
     }
 

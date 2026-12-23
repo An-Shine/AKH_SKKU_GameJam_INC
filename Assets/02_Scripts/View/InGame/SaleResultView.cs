@@ -85,7 +85,7 @@ public sealed class SaleResultView : MonoBehaviour
         _effect?.Release();
     }
 
-    // baseAmount: 카드값 합계 / bonusRate: 도감 완성 보너스 비율 / amount: 보너스를 더한 실제 수입
+    // baseAmount: 카드값 합계 / bonusRate: 도감 완성과 아이템의 보너스 비율 / amount: 보너스를 더한 실제 수입
     public void Show(int cardCount, decimal baseAmount, decimal bonusRate, decimal amount)
     {
         // 판매가 없거나 실제 수입이 없는 호출 차단
@@ -108,7 +108,7 @@ public sealed class SaleResultView : MonoBehaviour
         _time = 0f;
         _hold = bonusRate > 0m ? SaleEffect.BonusHold : 0f;
         _countText = $"총 {cardCount}장 판매";
-        _bonusText = "도감 완성 보너스 " + MoneyText.FormatBonus(bonusRate);
+        _bonusText = "판매 보너스 " + MoneyText.FormatBonus(bonusRate);
         _effect.Start(HudTarget(), _hold);
         _isPlaying = true;
         SetVisible(true);

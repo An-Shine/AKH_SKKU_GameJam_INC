@@ -139,6 +139,18 @@ public sealed class GameRunner : MonoBehaviour
         return true;
     }
 
+    public bool TryBuyItem(ShopItem item)
+    {
+        // 팩 구매처럼 다음 저장 때 함께 저장
+        if (Screen != GameScreen.Playing || !Finish(Game.TryBuyItem(item), null))
+        {
+            return false;
+        }
+
+        SoundPlayer.Play(Sound.PackBuy);
+        return true;
+    }
+
     public bool TryStartNextPack()
     {
         // 다음 예약 팩 개봉
@@ -174,7 +186,7 @@ public sealed class GameRunner : MonoBehaviour
 
         // 정산으로 팩이 해금되면 바로 저장, 아니면 최소 간격 적용
         var unlockedCount = CountUnlocked();
-        var effectSeconds = SaleEffect.FlyEnd + (Game.CompletionBonusRate > 0m ? SaleEffect.BonusHold : 0f);
+        var effectSeconds = SaleEffect.FlyEnd + (Game.SaleBonusRate > 0m ? SaleEffect.BonusHold : 0f);
         var hadCards = Game.Dex.SellBasket.Count > 0;
         var amount = Game.Settle();
         var hasUnlocked = CountUnlocked() > unlockedCount;

@@ -47,6 +47,9 @@ public sealed class GameSave
     // 팩 순서대로 히트가 연속으로 안 나온 팩 수, 천장을 넣기 전의 세이브는 null
     public List<int> FeverCounts { get; set; }
 
+    // ShopItem 순서대로 산 단계, 아이템을 넣기 전의 세이브는 null
+    public List<int> ItemLevels { get; set; }
+
     public bool TutorialHitUsed { get; set; }
 
     // 최고 카드가 없으면 null

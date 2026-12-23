@@ -114,8 +114,8 @@ public sealed class SaleBasketView : MonoBehaviour
         _totalLabel.text = $"{basket.Count}/{Game.MaxBasketCards}장";
         _amountLabel.text = MoneyText.Format(_game.SellBasketAmount);
 
-        // 합계는 카드값만, 팔 때 더해지는 도감 완성 보너스는 판매 버튼에 표시
-        var bonusRate = _game.CompletionBonusRate;
+        // 합계는 카드값만, 팔 때 더해지는 보너스는 판매 버튼에 표시
+        var bonusRate = _game.SaleBonusRate;
         _sellButtonLabel.text = "판매" + (bonusRate > 0m
             ? $" <color=#{ColorUtility.ToHtmlStringRGB(_amountLabel.color)}>{MoneyText.FormatBonus(bonusRate)}</color>" : "");
         _emptyHint.SetActive(basket.Count == 0);
@@ -226,7 +226,7 @@ public sealed class SaleBasketView : MonoBehaviour
 
         // 카드값과 보너스, 실제 지급액으로 결과 표시, 엔딩 화면에서는 생략
         decimal baseAmount = _runner.Game.SellBasketAmount;
-        decimal bonusRate = _runner.Game.CompletionBonusRate;
+        decimal bonusRate = _runner.Game.SaleBonusRate;
         decimal amount = _runner.Settle();
         if (amount > 0m && _runner.Screen == GameScreen.Playing)
         {
