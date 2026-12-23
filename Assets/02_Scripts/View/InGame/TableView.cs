@@ -38,6 +38,7 @@ public sealed class TableView : MonoBehaviour
     [SerializeField] private RectTransform _cardStack;
     [SerializeField] private RectTransform _dragLayer;
     [SerializeField] private PackOpeningView _packOpening;
+    [SerializeField] private CardGlowView _cardGlow;
 
     // 왼쪽 도감과 오른쪽 판매 패널
     [SerializeField] private RectTransform _keepZone;
@@ -265,6 +266,7 @@ public sealed class TableView : MonoBehaviour
             // 카드 정리 완료 뒤에만 맨 윗장 입력 허용
             _dealTween = null;
             _isDealing = false;
+            ShowGlow(false);
             Refresh();
         });
     }
@@ -300,6 +302,7 @@ public sealed class TableView : MonoBehaviour
         if (_game.IsBusy && _cards.Count == 0)
         {
             DealCards();
+            ShowGlow(true);
         }
 
         // 카드가 없을 때만 다음 예약 팩 표시
@@ -341,6 +344,12 @@ public sealed class TableView : MonoBehaviour
         {
             _cards[_cards.Count - 1].TurnUp();
         }
+    }
+
+    private void ShowGlow(bool isInstant)
+    {
+        // 맨 뒤에 놓인 마지막 카드만 팩의 평소 등급 색에서 시작
+        _cardGlow.Show(_cards[0], _game.Packs[_game.ActivePackIndex.Value].Slots.NormalGrade, isInstant);
     }
 
     private GradeRow GradeOf(int grade)
@@ -388,6 +397,7 @@ public sealed class TableView : MonoBehaviour
             RemoveTop();
         }
 
+        _cardGlow.Hide();
         _movingCard = null;
         _isPackEnlarged = false;
         _packButton.gameObject.SetActive(false);
