@@ -15,10 +15,16 @@ public class TutorialTests
         }
     }
 
-    private static Game Create(decimal money = 100m, decimal unlockCost = 1000m)
+    private static Game Create(decimal money = 100m, decimal unlockCost = 1000m, decimal? lastUnlockCost = null)
     {
-        // 1등급 두 장과 2등급, 히트 3등급 한 장씩인 두 팩
-        var packs = new[] { (decimal?)null, unlockCost }.Select((cost, index) =>
+        // 1등급 두 장과 2등급, 히트 3등급 한 장씩인 팩, 셋째 팩은 해금 금액을 줄 때만
+        var costs = new List<decimal?> { null, unlockCost };
+        if (lastUnlockCost != null)
+        {
+            costs.Add(lastUnlockCost);
+        }
+
+        var packs = costs.Select((cost, index) =>
         {
             var pool = new Dictionary<int, IReadOnlyList<CardCandidate>>
             {
@@ -28,7 +34,7 @@ public class TutorialTests
             };
             return new GamePack(new PackSlots(new[] { 1 }, 2, 3, 0.03m, 5), PackCardList.Restore(pool), new PackPrice(1m, cost));
         }).ToArray();
-        var values = new[] { "A", "B", "C", "H" }.SelectMany(name => new[] { "0" + name, "1" + name }).ToDictionary(id => id, id => 1m);
+        var values = new[] { "A", "B", "C", "H" }.SelectMany(name => costs.Select((_, index) => index + name)).ToDictionary(id => id, id => 1m);
         var game = new Game(packs, values, money, 0.5m, 0.1m, 1, new FakeRandom(), 100000m, 1);
         game.StartTutorials();
         return game;
@@ -85,15 +91,16 @@ public class TutorialTests
         Assert.That((afterFirst, TutorialRules.IsDue(game, Tutorial.Fever)), Is.EqualTo((false, true)));
     }
 
-    [TestCase(29, true, false)]
-    [TestCase(30, true, true)]
-    [TestCase(30, false, false)]
-    public void 자판기_안내는_Fever_안내_뒤_아이템을_살_수_있을_때_나온다(int money, bool isFeverDone, bool expected)
+    // 팩 가격은 $1
+    [TestCase(32, 3, false)]
+    [TestCase(33, 3, true)]
+    [TestCase(33, 2, false)]
+    public void 자판기_안내는_팩을_세_개_사고_아이템을_살_수_있을_때_나온다(int money, int purchases, bool expected)
     {
         var game = Create(money);
-        if (isFeverDone)
+        for (int i = 0; i < purchases; i++)
         {
-            game.FinishTutorial(Tutorial.Fever);
+            game.TryBuy(0);
         }
 
         Assert.That(TutorialRules.IsDue(game, Tutorial.ItemShop), Is.EqualTo(expected));
@@ -107,6 +114,18 @@ public class TutorialTests
         bool before = TutorialRules.IsDue(game, Tutorial.NewPack);
         game.Settle();
         Assert.That((before, TutorialRules.IsDue(game, Tutorial.NewPack)), Is.EqualTo((false, true)));
+    }
+
+    // 5장을 팔면 누적 판매액 $5
+    [TestCase(5, true)]
+    [TestCase(6, false)]
+    public void 모든_팩_해금_안내는_마지막_팩까지_열려야_나온다(int lastUnlockCost, bool expected)
+    {
+        var game = Create(unlockCost: 4m, lastUnlockCost: lastUnlockCost);
+        OpenAndSell(game);
+        bool before = TutorialRules.IsDue(game, Tutorial.AllPacks);
+        game.Settle();
+        Assert.That((before, TutorialRules.IsDue(game, Tutorial.AllPacks)), Is.EqualTo((false, expected)));
     }
 
     [Test]
@@ -138,6 +157,20 @@ public class TutorialTests
         game.FinishTutorial(Tutorial.FirstPack);
         bool result = Game.TryRestore(game.ToSave(), new FakeRandom(), out var restored);
         Assert.That((result, restored.IsTutorialPending(Tutorial.FirstPack), restored.IsTutorialPending(Tutorial.Fever)), Is.EqualTo((true, false, true)));
+    }
+
+    [Test]
+    public void 산_팩_수는_산_만큼만_늘고_이어해도_남는다()
+    {
+        // 준비: 두 번만 살 수 있는 보유금
+        var game = Create(2m);
+        for (int i = 0; i < 3; i++)
+        {
+            game.TryBuy(0);
+        }
+
+        Game.TryRestore(game.ToSave(), new FakeRandom(), out var restored);
+        Assert.That((game.PurchasedPackCount, restored.PurchasedPackCount), Is.EqualTo((2, 2)));
     }
 
     [Test]

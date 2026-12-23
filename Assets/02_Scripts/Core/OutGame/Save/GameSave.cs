@@ -52,6 +52,9 @@ public sealed class GameSave
 
     public bool TutorialHitUsed { get; set; }
 
+    // 지금까지 산 팩 수, 세기 전의 세이브는 0
+    public int PurchasedPackCount { get; set; }
+
     // 아직 보여 주지 않은 안내, 안내를 넣기 전의 세이브는 null
     public List<Tutorial> PendingTutorials { get; set; }
 

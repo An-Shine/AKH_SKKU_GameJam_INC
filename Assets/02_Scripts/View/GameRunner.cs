@@ -155,11 +155,13 @@ public sealed class GameRunner : MonoBehaviour
     public void FinishTutorial(Tutorial tutorial)
     {
         Game?.FinishTutorial(tutorial);
+        Changed?.Invoke();
     }
 
     public void SkipTutorials()
     {
         Game?.SkipTutorials();
+        Changed?.Invoke();
     }
 
     public bool TryStartNextPack()

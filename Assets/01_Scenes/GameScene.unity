@@ -8697,6 +8697,7 @@ GameObject:
   - component: {fileID: 530214259}
   - component: {fileID: 530214258}
   - component: {fileID: 530214257}
+  - component: {fileID: 530214262}
   m_Layer: 0
   m_Name: ItemShopButton
   m_TagString: Untagged
@@ -8738,6 +8739,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: View::ItemShopView
   _runner: {fileID: 1262963432}
   _openButton: {fileID: 530214261}
+  _openGroup: {fileID: 530214262}
   _panel: {fileID: 1993938172}
   _machine: {fileID: 2078942906}
   _closeButton: {fileID: 2082551018}
@@ -8842,6 +8844,18 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls: []
+--- !u!225 &530214262
+CanvasGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 530214255}
+  m_Enabled: 1
+  m_Alpha: 1
+  m_Interactable: 1
+  m_BlocksRaycasts: 1
+  m_IgnoreParentGroups: 0
 --- !u!1 &531511752
 GameObject:
   m_ObjectHideFlags: 0
@@ -11166,6 +11180,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: View::PrototypePackPanelView
   _runner: {fileID: 1262963432}
   _panel: {fileID: 663671215}
+  _scroll: {fileID: 1625034932}
   _toggleButton: {fileID: 1538552336}
   _toggleLabel: {fileID: 1298459426}
   _collection: {fileID: 2053879605}

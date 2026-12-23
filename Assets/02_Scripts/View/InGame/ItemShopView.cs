@@ -10,10 +10,12 @@ public sealed class ItemShopView : MonoBehaviour
 {
     private const float ShowSeconds = 0.2f;
     private const float HideSeconds = 0.12f;
+    private const float RevealSeconds = 0.4f;
     private const float HiddenScale = 0.96f;
 
     [SerializeField] private GameRunner _runner;
     [SerializeField] private Button _openButton;
+    [SerializeField] private CanvasGroup _openGroup;
     [SerializeField] private CanvasGroup _panel;
     [SerializeField] private RectTransform _machine;
     [SerializeField] private Button _closeButton;
@@ -21,6 +23,8 @@ public sealed class ItemShopView : MonoBehaviour
 
     // ShopItem 순서
     [SerializeField] private ItemSlotView[] _slots;
+
+    private Game _game;
 
     private void Awake()
     {
@@ -41,6 +45,7 @@ public sealed class ItemShopView : MonoBehaviour
         _openButton.onClick.AddListener(Open);
         _closeButton.onClick.AddListener(Close);
         _runner.Changed += Refresh;
+        Refresh();
     }
 
     private void OnDisable()
@@ -51,6 +56,7 @@ public sealed class ItemShopView : MonoBehaviour
         _runner.Changed -= Refresh;
         _panel.DOKill();
         _machine.DOKill();
+        _openGroup.DOKill();
         _panel.gameObject.SetActive(false);
     }
 
@@ -91,6 +97,8 @@ public sealed class ItemShopView : MonoBehaviour
 
     private void Refresh()
     {
+        RefreshOpenButton();
+
         // 닫혀 있으면 생략하고, 다른 화면으로 넘어가면 바로 닫기
         if (!_panel.gameObject.activeSelf)
         {
@@ -115,6 +123,27 @@ public sealed class ItemShopView : MonoBehaviour
             var hasNext = price.HasValue && item != ShopItem.FeverBooster;
             _slots[i].Show(level, ValueText(item, 0), hasNext ? ValueText(item, 1) : null,
                 price.HasValue ? "$" + price.Value.ToString("0", CultureInfo.InvariantCulture) : "완료", price <= game.Money);
+        }
+    }
+
+    private void RefreshOpenButton()
+    {
+        // 자판기 안내가 나오기 전에는 버튼을 숨기고, 플레이 중에 열리면 서서히 등장
+        var game = _runner.Game;
+        var isOpen = game != null && !game.IsTutorialPending(Tutorial.ItemShop);
+        var isNewGame = _game != game;
+        _game = game;
+        if (!isNewGame && _openGroup.blocksRaycasts == isOpen)
+        {
+            return;
+        }
+
+        _openGroup.blocksRaycasts = isOpen;
+        _openGroup.DOKill();
+        _openGroup.alpha = isOpen && isNewGame ? 1f : 0f;
+        if (isOpen && !isNewGame)
+        {
+            _openGroup.DOFade(1f, RevealSeconds).SetUpdate(true);
         }
     }
 

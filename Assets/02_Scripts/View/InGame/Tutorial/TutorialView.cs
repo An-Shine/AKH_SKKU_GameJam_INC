@@ -176,8 +176,8 @@ public sealed class TutorialView : MonoBehaviour, IDialogueUI
 
     public void Close()
     {
-        // 끝까지 본 안내만 완료로 기록
-        if (_target != null && !_isStopping)
+        // 첫 팩 안내는 끝까지 봤을 때만 완료로 기록
+        if (IsFirstPack && !_isStopping)
         {
             _runner.FinishTutorial(_tutorial);
         }
@@ -286,8 +286,14 @@ public sealed class TutorialView : MonoBehaviour, IDialogueUI
 
     private void StartConversation(Tutorial tutorial)
     {
-        // 대화 제목은 안내 이름과 같음
+        // 상황별 안내는 나오는 순간 본 것으로 기록, 자판기 버튼도 이때 등장
         _tutorial = tutorial;
+        if (tutorial != Tutorial.FirstPack)
+        {
+            _runner.FinishTutorial(tutorial);
+        }
+
+        // 대화 제목은 안내 이름과 같음
         DialogueManager.StartConversation(tutorial.ToString());
     }
 

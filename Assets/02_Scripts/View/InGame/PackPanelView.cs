@@ -18,6 +18,7 @@ public sealed class PackPanelView : MonoBehaviour
 
     [SerializeField] private GameRunner _runner;
     [SerializeField] private RectTransform _panel;
+    [SerializeField] private ScrollRect _scroll;
     [SerializeField] private Button _toggleButton;
     [SerializeField] private TMP_Text _toggleLabel;
     [SerializeField] private RectTransform _collection;
@@ -118,6 +119,14 @@ public sealed class PackPanelView : MonoBehaviour
         var game = _runner.Game;
         var isNewGame = _game != game;
         _game = game;
+
+        // 새로 시작하면 맨 위부터, 첫 팩 안내 중에는 가리킨 줄이 밀려나지 않게 고정
+        if (isNewGame)
+        {
+            _scroll.content.anchoredPosition = Vector2.zero;
+        }
+
+        _scroll.enabled = !game.IsTutorialPending(Tutorial.FirstPack);
         for (int i = 0; i < _buyButtons.Length; i++)
         {
             var price = game.Packs[i].Price;

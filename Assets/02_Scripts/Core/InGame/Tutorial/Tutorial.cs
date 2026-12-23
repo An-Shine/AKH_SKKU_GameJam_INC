@@ -11,5 +11,8 @@ public enum Tutorial
     ItemShop,
     NewPack,
     BasketLimit,
-    DexComplete
+    DexComplete,
+
+    // 마지막 팩까지 해금해 목표 금액만 남았을 때
+    AllPacks
 }

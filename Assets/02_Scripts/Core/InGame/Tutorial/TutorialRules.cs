@@ -11,6 +11,9 @@ public static class TutorialRules
     private const int FeverCountToShow = 2;
     private const int BasketRoomToShow = 3;
 
+    // 아이템 자판기를 열어 줄 구매한 팩 수
+    private const int PurchasesToShowItemShop = 3;
+
     // 끝낸 단계 번호: 1 시작, 2 구매, 3 개봉, 4 뒤집기, 5 판매 바구니, 6 도감 등록, 7 남은 카드, 8 정산
     // isCardFaceUp: 맨 윗장을 뒤집었는지 여부
     public static int DoneStep(Game game, bool isCardFaceUp)
@@ -50,8 +53,8 @@ public static class TutorialRules
             case Tutorial.Fever:
                 return Enumerable.Range(0, game.Packs.Count).Any(index => game.FeverCount(index) >= FeverCountToShow);
             case Tutorial.ItemShop:
-                // 게이지를 배운 뒤 가장 싼 아이템을 살 수 있을 때
-                return !game.IsTutorialPending(Tutorial.Fever)
+                // 팩을 충분히 사 보고 가장 싼 아이템을 살 수 있을 때
+                return game.PurchasedPackCount >= PurchasesToShowItemShop
                     && Enumerable.Range(0, ItemShop.ItemCount).Any(index => ItemShop.NextPrice((ShopItem)index, 0) <= game.Money);
             case Tutorial.NewPack:
                 return game.Packs.Count > 1 && game.IsUnlocked(1);
@@ -59,6 +62,8 @@ public static class TutorialRules
                 return game.Dex.SellBasket.Count >= Game.MaxBasketCards - BasketRoomToShow;
             case Tutorial.DexComplete:
                 return game.CompletionBonusRate > 0m;
+            case Tutorial.AllPacks:
+                return Enumerable.Range(0, game.Packs.Count).All(game.IsUnlocked);
             default:
                 return false;
         }

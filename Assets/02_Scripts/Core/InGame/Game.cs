@@ -145,6 +145,7 @@ public sealed class Game
             FeverCounts = _feverCounts.ToList(),
             ItemLevels = _itemLevels.ToList(),
             TutorialHitUsed = TutorialHitUsed,
+            PurchasedPackCount = PurchasedPackCount,
             PendingTutorials = _pendingTutorials.ToList(),
             BestCard = BestCard is BestCard best
                 ? new BestCardSave
@@ -232,6 +233,7 @@ public sealed class Game
         game.Dex.Restore(save.RegisteredIds, save.SellBasket.Select(ToOpenedCard).ToArray());
         game.Progress.Restore(save.SalesEndingAchieved);
         game.TutorialHitUsed = save.TutorialHitUsed;
+        game.PurchasedPackCount = save.PurchasedPackCount;
 
         // 안내가 없던 세이브는 이미 진행 중인 판이라 안내 생략
         game._pendingTutorials.AddRange(save.PendingTutorials ?? new List<Tutorial>());
@@ -316,6 +318,7 @@ public sealed class Game
         return save.Money >= 0m
             && save.TotalSales >= 0m
             && save.IncomeRemainderSeconds >= 0m
+            && save.PurchasedPackCount >= 0
             && save.Reservations != null
             && save.Reservations.All(packIndex => IsPackIndex(save, packIndex))
             && (save.FeverCounts == null
@@ -404,6 +407,9 @@ public sealed class Game
     public int NextCardIndex { get; private set; }
     public bool IsBusy => ActivePackIndex.HasValue;
     public bool TutorialHitUsed { get; private set; }
+
+    // 지금까지 산 팩 수
+    public int PurchasedPackCount { get; private set; }
 
     public decimal IncomeRemainderSeconds => _economy.IncomeRemainderSeconds;
 
@@ -554,7 +560,13 @@ public sealed class Game
         }
 
         // 처리 중인 팩과 관계없이 결제된 예약 누적
-        return _economy.TryBuy(packIndex);
+        if (!_economy.TryBuy(packIndex))
+        {
+            return false;
+        }
+
+        PurchasedPackCount++;
+        return true;
     }
 
     public bool TryStartNextPack()
