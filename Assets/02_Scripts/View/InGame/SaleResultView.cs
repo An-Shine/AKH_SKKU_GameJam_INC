@@ -22,7 +22,7 @@ public sealed class SaleResultView : MonoBehaviour
     [SerializeField] private Color _normalColor = new Color(0.24f, 0.32f, 0.28f);
     [SerializeField] private Color _goldColor = new Color(0.77f, 0.4f, 0.04f);
 
-    // 창 뒤와 앞에 겹치는 화면 크기의 도트 그림
+    // 창 뒤와 앞에 겹치는 화면 크기의 도트 그림, 뒤 그림은 연출 중 화면 클릭도 막음
     [SerializeField] private RawImage _backLayer;
     [SerializeField] private RawImage _frontLayer;
 

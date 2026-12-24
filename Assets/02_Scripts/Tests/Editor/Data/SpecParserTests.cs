@@ -219,7 +219,7 @@ public class SpecParserTests
         Assert.That(spec.Packs.Select(pack => pack.Name), Is.EqualTo(new[] { "레어 팩", "에픽 팩", "유니크 팩", "레전더리 팩", "미스틱 팩" }));
         Assert.That(new[] { spec.PassiveIncome.IntervalSeconds, spec.PassiveIncome.AmountFor(0), spec.PassiveIncome.AmountFor(30) }, Is.EqualTo(new[] { 10m, 10m, 20m }));
         Assert.That(spec.Grades.Select(grade => grade.Price.Price), Is.EqualTo(new[] { 1m, 2m, 4m, 8m, 2.55m, 7.73m, 12.34m, 21.42m }));
-        Assert.That(spec.Packs.Select(pack => pack.UnlockMultiplier), Is.EqualTo(new decimal?[] { null, 5m, 7m, 12m, 16m }));
+        Assert.That(spec.Packs.Select(pack => pack.UnlockMultiplier), Is.EqualTo(new decimal?[] { null, 5m, 7m, 12m, 12m }));
         Assert.That(spec.Settings.SalesEndingMultiplier, Is.EqualTo(22m));
     }
 

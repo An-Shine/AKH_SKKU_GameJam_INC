@@ -322,7 +322,7 @@ public class NewGameDraftTests
     }
 
     [Test]
-    public void 시세가_모두_2달러면_해금_금액은_없음과_39_50과_116_62와_321과_783_04이다()
+    public void 시세가_모두_2달러면_해금_금액은_없음과_39_50과_116_62와_321과_587_28이다()
     {
         // 준비: 모두 2.00인 시세
         var draft = CreateDraft();
@@ -332,7 +332,7 @@ public class NewGameDraftTests
         var game = draft.Complete(prices);
 
         // 확인: 해금 순서대로 해금 금액
-        Assert.That(game.Packs.Select(pack => pack.Price.UnlockCost), Is.EqualTo(new decimal?[] { null, 39.50m, 116.62m, 321.00m, 783.04m }));
+        Assert.That(game.Packs.Select(pack => pack.Price.UnlockCost), Is.EqualTo(new decimal?[] { null, 39.50m, 116.62m, 321.00m, 587.28m }));
     }
 
     [Test]
