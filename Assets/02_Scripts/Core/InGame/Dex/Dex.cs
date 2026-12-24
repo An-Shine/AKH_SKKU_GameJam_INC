@@ -80,6 +80,18 @@ public sealed class Dex
         _registeredIds.Add(card.Card.Id);
     }
 
+    // 등록을 풀고 판매 바구니로 옮기기
+    public void Unregister(OpenedCard card)
+    {
+        // 등록하지 않은 카드 거부
+        if (!_registeredIds.Remove(card.Card.Id))
+        {
+            throw new InvalidOperationException("도감에 등록하지 않은 카드");
+        }
+
+        AddToSellBasket(card);
+    }
+
     public void AddToSellBasket(OpenedCard card)
     {
         // 빈 카드 거부 후 바구니 뒤에 누적

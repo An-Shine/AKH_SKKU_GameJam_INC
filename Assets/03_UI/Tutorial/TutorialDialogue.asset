@@ -730,8 +730,8 @@ MonoBehaviour:
         type: 0
         typeString: 
       - title: Dialogue Text
-        value: "\uCE74\uB4DC\uB97C \uD310\uB9E4\uD574\uC11C\n\uB2E4\uC74C \uD329\uC744
-          \uD574\uAE08\uD558\uC138\uC694!"
+        value: "\uD310\uB9E4\uD55C \uAE08\uC561\uB9CC\uD07C\n\uB204\uC801 \uD310\uB9E4
+          \uC9C4\uD589\uB3C4\uAC00 \uC62C\uB77C\uAC00\uC694!"
         type: 0
         typeString: 
       - title: Sequence
@@ -739,12 +739,268 @@ MonoBehaviour:
         type: 0
         typeString: 
       - title: Detail
-        value: "\uB354 \uB192\uC740 \uB4F1\uAE09\uC758 \uCE74\uB4DC\uB97C \uD68D\uB4DD\uD560
-          \uC218 \uC788\uC5B4\uC694"
+        value: "\uB05D\uAE4C\uC9C0 \uCC44\uC6B0\uBA74 \uB2E4\uC74C \uD329\uC774 \uD574\uAE08\uB3FC\uC694"
         type: 0
         typeString: 
       - title: Target
         value: SalesBar
+        type: 0
+        typeString: 
+      conversationID: 1
+      isRoot: 0
+      isGroup: 0
+      nodeColor: 
+      delaySimStatus: 0
+      falseConditionAction: 
+      conditionPriority: 2
+      outgoingLinks:
+      - originConversationID: 1
+        originDialogueID: 9
+        destinationConversationID: 1
+        destinationDialogueID: 10
+        isConnector: 0
+        priority: 2
+      conditionsString: 
+      userScript: 
+      onExecute:
+        m_PersistentCalls:
+          m_Calls: []
+      canvasRect:
+        serializedVersion: 2
+        x: 20
+        y: 560
+        width: 160
+        height: 30
+    - id: 10
+      fields:
+      - title: Title
+        value: DexBook
+        type: 0
+        typeString: 
+      - title: Description
+        value: 
+        type: 0
+        typeString: 
+      - title: Actor
+        value: 2
+        type: 5
+        typeString: CustomFieldType_Actor
+      - title: Conversant
+        value: 1
+        type: 5
+        typeString: CustomFieldType_Actor
+      - title: Menu Text
+        value: 
+        type: 0
+        typeString: 
+      - title: Dialogue Text
+        value: "\uB3C4\uAC10\uC744 \uB20C\uB7EC \uC5F4\uC5B4 \uBCF4\uC138\uC694!"
+        type: 0
+        typeString: 
+      - title: Sequence
+        value: WaitForMessage(Step10)
+        type: 0
+        typeString: 
+      - title: Detail
+        value: "\uBC29\uAE08 \uB4F1\uB85D\uD55C \uCE74\uB4DC\uAC00 \uB4E4\uC5B4 \uC788\uC5B4\uC694"
+        type: 0
+        typeString: 
+      - title: Target
+        value: DexBook
+        type: 0
+        typeString: 
+      conversationID: 1
+      isRoot: 0
+      isGroup: 0
+      nodeColor: 
+      delaySimStatus: 0
+      falseConditionAction: 
+      conditionPriority: 2
+      outgoingLinks:
+      - originConversationID: 1
+        originDialogueID: 10
+        destinationConversationID: 1
+        destinationDialogueID: 11
+        isConnector: 0
+        priority: 2
+      conditionsString: 
+      userScript: 
+      onExecute:
+        m_PersistentCalls:
+          m_Calls: []
+      canvasRect:
+        serializedVersion: 2
+        x: 20
+        y: 620
+        width: 160
+        height: 30
+    - id: 11
+      fields:
+      - title: Title
+        value: DexPage
+        type: 0
+        typeString: 
+      - title: Description
+        value: 
+        type: 0
+        typeString: 
+      - title: Actor
+        value: 2
+        type: 5
+        typeString: CustomFieldType_Actor
+      - title: Conversant
+        value: 1
+        type: 5
+        typeString: CustomFieldType_Actor
+      - title: Menu Text
+        value: 
+        type: 0
+        typeString: 
+      - title: Dialogue Text
+        value: "\uB4F1\uB85D\uD55C \uCE74\uB4DC\uB97C \uBAA8\uC73C\uB294\n\uB3C4\uAC10\uC774\uC5D0\uC694!"
+        type: 0
+        typeString: 
+      - title: Sequence
+        value: WaitForMessage(Step11)
+        type: 0
+        typeString: 
+      - title: Detail
+        value: "\uD329\uB9C8\uB2E4 18\uCE78, \uC624\uB978\uCABD \uD0ED\uC73C\uB85C\n\uB2E4\uB978
+          \uD329\uB3C4 \uBCFC \uC218 \uC788\uC5B4\uC694"
+        type: 0
+        typeString: 
+      - title: Target
+        value: DexPage
+        type: 0
+        typeString: 
+      conversationID: 1
+      isRoot: 0
+      isGroup: 0
+      nodeColor: 
+      delaySimStatus: 0
+      falseConditionAction: 
+      conditionPriority: 2
+      outgoingLinks:
+      - originConversationID: 1
+        originDialogueID: 11
+        destinationConversationID: 1
+        destinationDialogueID: 12
+        isConnector: 0
+        priority: 2
+      conditionsString: 
+      userScript: 
+      onExecute:
+        m_PersistentCalls:
+          m_Calls: []
+      canvasRect:
+        serializedVersion: 2
+        x: 20
+        y: 680
+        width: 160
+        height: 30
+    - id: 12
+      fields:
+      - title: Title
+        value: DexBonus
+        type: 0
+        typeString: 
+      - title: Description
+        value: 
+        type: 0
+        typeString: 
+      - title: Actor
+        value: 2
+        type: 5
+        typeString: CustomFieldType_Actor
+      - title: Conversant
+        value: 1
+        type: 5
+        typeString: CustomFieldType_Actor
+      - title: Menu Text
+        value: 
+        type: 0
+        typeString: 
+      - title: Dialogue Text
+        value: "\uB3C4\uAC10\uC744 \uB2E4 \uCC44\uC6B0\uBA74\n\uCE74\uB4DC \uD310\uB9E4
+          \uBCF4\uB108\uC2A4 +10%!"
+        type: 0
+        typeString: 
+      - title: Sequence
+        value: WaitForMessage(Step12)
+        type: 0
+        typeString: 
+      - title: Detail
+        value: "\uC644\uC131\uD55C \uD329\uB9C8\uB2E4 \uB354\uD574\uC838 \uCD5C\uB300
+          +50%\uAE4C\uC9C0 \uC62C\uB77C\uC694"
+        type: 0
+        typeString: 
+      - title: Target
+        value: DexBonus
+        type: 0
+        typeString: 
+      conversationID: 1
+      isRoot: 0
+      isGroup: 0
+      nodeColor: 
+      delaySimStatus: 0
+      falseConditionAction: 
+      conditionPriority: 2
+      outgoingLinks:
+      - originConversationID: 1
+        originDialogueID: 12
+        destinationConversationID: 1
+        destinationDialogueID: 13
+        isConnector: 0
+        priority: 2
+      conditionsString: 
+      userScript: 
+      onExecute:
+        m_PersistentCalls:
+          m_Calls: []
+      canvasRect:
+        serializedVersion: 2
+        x: 20
+        y: 740
+        width: 160
+        height: 30
+    - id: 13
+      fields:
+      - title: Title
+        value: DexEdit
+        type: 0
+        typeString: 
+      - title: Description
+        value: 
+        type: 0
+        typeString: 
+      - title: Actor
+        value: 2
+        type: 5
+        typeString: CustomFieldType_Actor
+      - title: Conversant
+        value: 1
+        type: 5
+        typeString: CustomFieldType_Actor
+      - title: Menu Text
+        value: 
+        type: 0
+        typeString: 
+      - title: Dialogue Text
+        value: "\uC6D0\uD558\uB294 \uCE74\uB4DC\uB97C\n\uB3C4\uAC10\uC5D0 \uC18C\uC7A5\uD560
+          \uC218 \uC788\uC5B4\uC694!"
+        type: 0
+        typeString: 
+      - title: Sequence
+        value: WaitForMessage(Step13)
+        type: 0
+        typeString: 
+      - title: Detail
+        value: "\uB3C4\uAC10 \uD3B8\uC9D1 \uD0ED\uC744 \uB204\uB974\uBA74\n\uC5B8\uC81C\uB4E0\uC9C0
+          \uD3B8\uC9D1\uD560 \uC218 \uC788\uC5B4\uC694"
+        type: 0
+        typeString: 
+      - title: Target
+        value: DexEdit
         type: 0
         typeString: 
       conversationID: 1
@@ -763,7 +1019,7 @@ MonoBehaviour:
       canvasRect:
         serializedVersion: 2
         x: 20
-        y: 560
+        y: 800
         width: 160
         height: 30
     entryGroups: []

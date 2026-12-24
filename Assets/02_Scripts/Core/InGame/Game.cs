@@ -643,6 +643,28 @@ public sealed class Game
         return true;
     }
 
+    // 도감에서 빼서 판매 바구니로 옮기기, 등록할 때 받은 보너스를 돌려줄 돈이 없으면 실패
+    public bool TryUnregister(string cardId)
+    {
+        // 클리어했거나 등록하지 않은 카드면 상태 변경 없이 중단
+        if (!CanPlay || !Dex.IsRegistered(cardId))
+        {
+            return false;
+        }
+
+        // 수록한 팩에서 등급과 히트 여부를 되찾고, 보너스를 돌려준 뒤 이동
+        var card = _packs.SelectMany(pack => Enumerable.Range(1, MaxGrade)
+            .SelectMany(grade => pack.Cards.CardsOf(grade).Select(listed => new OpenedCard(listed, grade, grade == pack.Slots.HitGrade))))
+            .First(listed => listed.Card.Id == cardId);
+        if (!_economy.TrySpend(_cardValues[cardId] * _registrationBonusRate))
+        {
+            return false;
+        }
+
+        Dex.Unregister(card);
+        return true;
+    }
+
     // 판매 바구니 상한을 넘어 저절로 팔아야 하는지 여부
     public bool IsBasketOverLimit => CanPlay && Dex.SellBasket.Count > MaxBasketCards;
 

@@ -5,7 +5,7 @@ using System.Linq;
 public static class TutorialRules
 {
     // 첫 팩 안내의 마지막 단계
-    public const int LastStep = 9;
+    public const int LastStep = 13;
 
     // Fever 안내를 보여 줄 게이지와 바구니 안내를 보여 줄 남은 자리
     private const int FeverCountToShow = 2;
@@ -15,6 +15,7 @@ public static class TutorialRules
     private const int PurchasesToShowItemShop = 3;
 
     // 끝낸 단계 번호: 1 시작, 2 구매, 3 개봉, 4 뒤집기, 5 판매 바구니, 6 도감 등록, 7 남은 카드, 8 정산
+    // 9단계부터의 설명과 도감 열기는 게임 상태에 남지 않아 화면이 판단
     // isCardFaceUp: 맨 윗장을 뒤집었는지 여부
     public static int DoneStep(Game game, bool isCardFaceUp)
     {

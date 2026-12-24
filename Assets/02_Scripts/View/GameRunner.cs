@@ -191,6 +191,18 @@ public sealed class GameRunner : MonoBehaviour
         return isDone;
     }
 
+    public bool TryUnregister(string cardId)
+    {
+        if (Screen != GameScreen.Playing || !Game.TryUnregister(cardId))
+        {
+            return false;
+        }
+
+        // 등록할 때처럼 히트 카드만 바로 저장
+        SoundPlayer.Play(Sound.BasketDrop);
+        return Finish(true, Game.Dex.SellBasket.Last().IsHit ? SaveTrigger.HitResolved : (SaveTrigger?)null);
+    }
+
     public decimal Settle()
     {
         if (Screen != GameScreen.Playing)

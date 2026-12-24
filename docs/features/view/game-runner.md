@@ -51,7 +51,7 @@
 | PackPanelView | 팩 이름, 가격, 도감에 모은 비율이나 해금 금액, 구매, Fever 게이지, 패널 접기 |
 | PackTipView | 팩 그림에 마우스를 올리면 등급별 확률, 5번째 카드의 확정·히트 등급, 히트 확률 표시(`PackTipTrigger`가 팩마다 알림) |
 | SaleBasketView | 바구니 목록, 정산, 보기 탭의 카드 확대 |
-| DexView, DexSlotView | 도감 칸의 등록 수, 팩별 도감 책, 등록한 카드 확대 |
+| DexView, DexSlotView | 도감 칸의 등록 수, 팩별 도감 책, 등록한 카드 확대, 도감 편집 |
 | HudView | 보유금, 누적 판매액, 다음 해금(모두 해금하면 목표 금액) 막대, 안내 문구 |
 | PauseView | 일시정지 버튼과 메뉴(배경음악·효과음 볼륨, 로그아웃, 게임종료) |
 

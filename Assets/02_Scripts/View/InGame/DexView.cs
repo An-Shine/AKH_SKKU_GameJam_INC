@@ -13,6 +13,12 @@ public sealed class DexView : MonoBehaviour
     private const float SelectedTabOffset = 8f;
     private const float ProgressCellWidth = 20f;
 
+    // 빼면 뒤 카드가 앞 칸으로 당겨지므로, 연달아 눌러 옆 카드까지 빠지는 일 막기
+    private const float RemoveInterval = 0.3f;
+
+    private const string EditGuide = "X를 누르면 판매로 이동, 등록 보너스는 반환";
+    private const string EditNoMoney = "보유금이 모자라 보너스를 돌려줄 수 없어요";
+
     [SerializeField] private GameRunner _runner;
     [SerializeField] private Button _openButton;
     [SerializeField] private TMP_Text _totalLabel;
@@ -29,6 +35,11 @@ public sealed class DexView : MonoBehaviour
     [SerializeField] private RectTransform _rightPage;
     [SerializeField] private DexSlotView _slotTemplate;
 
+    // 도감 편집
+    [SerializeField] private Button _editButton;
+    [SerializeField] private TMP_Text _editLabel;
+    [SerializeField] private TMP_Text _editHint;
+
     // 등록한 카드 확대
     [SerializeField] private Button _previewButton;
     [SerializeField] private CardFace _previewFace;
@@ -41,12 +52,19 @@ public sealed class DexView : MonoBehaviour
     private int _totalCount;
     private int _shownCount;
     private int _packIndex;
+    private bool _isEditing;
+    private float _editX;
+    private float _nextRemoveTime;
+
+    // 펼친 책 화면, 덮으면 비활성
+    public GameObject Panel => _panel;
 
     private void Awake()
     {
         // 탭의 원래 자리 보관과 탭별 팩 연결
         _slotTemplate.gameObject.SetActive(false);
         _tabPositions = _tabs.Select(tab => ((RectTransform)tab.transform).anchoredPosition.x).ToArray();
+        _editX = ((RectTransform)_editButton.transform).anchoredPosition.x;
         for (int i = 0; i < _tabs.Length; i++)
         {
             var packIndex = i;
@@ -61,6 +79,7 @@ public sealed class DexView : MonoBehaviour
         // 버튼과 화면 갱신 연결
         _openButton.onClick.AddListener(Open);
         _closeButton.onClick.AddListener(Close);
+        _editButton.onClick.AddListener(ToggleEdit);
         _previewButton.onClick.AddListener(ClosePreview);
         _runner.Changed += Refresh;
         Refresh();
@@ -71,6 +90,7 @@ public sealed class DexView : MonoBehaviour
         // 연결 해제
         _openButton.onClick.RemoveListener(Open);
         _closeButton.onClick.RemoveListener(Close);
+        _editButton.onClick.RemoveListener(ToggleEdit);
         _previewButton.onClick.RemoveListener(ClosePreview);
         _runner.Changed -= Refresh;
     }
@@ -117,10 +137,35 @@ public sealed class DexView : MonoBehaviour
         }
     }
 
-    private void Close()
+    public void Close()
     {
+        // 다음에 펼칠 때는 보기부터 시작
         ClosePreview();
+        _isEditing = false;
         _panel.SetActive(false);
+    }
+
+    private void ToggleEdit()
+    {
+        // 보기와 편집 전환
+        _isEditing = !_isEditing;
+        RefreshPage();
+    }
+
+    private void Remove(CardCandidate card)
+    {
+        if (Time.unscaledTime < _nextRemoveTime)
+        {
+            return;
+        }
+
+        // 성공하면 등록 수가 바뀌어 책이 저절로 다시 그려짐
+        _nextRemoveTime = Time.unscaledTime + RemoveInterval;
+        if (!_runner.TryUnregister(card.Id) && _game.CanPlay)
+        {
+            _editHint.text = EditNoMoney;
+            SoundPlayer.Play(Sound.Error);
+        }
     }
 
     private void SelectPack(int packIndex)
@@ -140,6 +185,12 @@ public sealed class DexView : MonoBehaviour
             tab.anchoredPosition = new Vector2(_tabPositions[i] + (i == _packIndex ? SelectedTabOffset : 0f), tab.anchoredPosition.y);
         }
 
+        // 편집 중이면 편집 버튼도 내밀고 안내 표시
+        var edit = (RectTransform)_editButton.transform;
+        edit.anchoredPosition = new Vector2(_editX + (_isEditing ? SelectedTabOffset : 0f), edit.anchoredPosition.y);
+        _editLabel.text = _isEditing ? "편집\n완료" : "도감\n편집";
+        _editHint.text = _isEditing ? EditGuide : "";
+
         // 등급 순서로 앞 9장은 왼쪽, 나머지는 오른쪽
         var pack = _game.Packs[_packIndex];
         var slots = SlotsOf(pack).ToList();
@@ -153,7 +204,8 @@ public sealed class DexView : MonoBehaviour
             var card = slots[i].Card;
             var grade = slots[i].Grade;
             _slots[i].gameObject.SetActive(true);
-            _slots[i].Show(card, grade, grade.Grade == pack.Slots.HitGrade, () => Preview(card.Value, grade));
+            _slots[i].Show(card, grade, grade.Grade == pack.Slots.HitGrade, () => Preview(card.Value, grade),
+                _isEditing ? () => Remove(card.Value) : (System.Action)null);
         }
 
         // 칸이 적은 팩의 남는 칸 숨기기

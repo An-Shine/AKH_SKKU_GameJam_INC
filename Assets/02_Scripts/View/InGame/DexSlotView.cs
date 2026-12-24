@@ -14,8 +14,11 @@ public sealed class DexSlotView : MonoBehaviour
     [SerializeField] private Sprite _normalFrame;
     [SerializeField] private Sprite _hitFrame;
 
-    // card: 등록한 카드, 빈 칸이면 null
-    public void Show(CardCandidate? card, GradeRow grade, bool isHit, Action onClick)
+    // 도감 편집 중에만 보이는 오른쪽 위 X
+    [SerializeField] private Button _removeButton;
+
+    // card: 등록한 카드, 빈 칸이면 null / onRemove: 도감 편집 중이 아니면 null
+    public void Show(CardCandidate? card, GradeRow grade, bool isHit, Action onClick, Action onRemove)
     {
         var isRegistered = card.HasValue;
 
@@ -33,6 +36,15 @@ public sealed class DexSlotView : MonoBehaviour
         {
             _face.Show(card.Value, grade, true, false);
             _button.onClick.AddListener(() => onClick());
+        }
+
+        // 편집 중인 등록 카드에만 X 표시
+        var canRemove = isRegistered && onRemove != null;
+        _removeButton.gameObject.SetActive(canRemove);
+        _removeButton.onClick.RemoveAllListeners();
+        if (canRemove)
+        {
+            _removeButton.onClick.AddListener(() => onRemove());
         }
     }
 }

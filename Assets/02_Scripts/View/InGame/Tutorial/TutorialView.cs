@@ -19,6 +19,7 @@ public sealed class TutorialView : MonoBehaviour, IDialogueUI
     private const int RegisterStep = 6;
     private const int FreeStep = 7;
     private const int SettleStep = 8;
+    private const int OpenDexStep = 10;
 
     // 대화 데이터에서 읽는 항목과 단계가 끝났음을 알리는 신호
     private const string DetailField = "Detail";
@@ -46,6 +47,9 @@ public sealed class TutorialView : MonoBehaviour, IDialogueUI
     private const float DetailHeight = 44f;
     private const float ContinueHeight = 40f;
 
+    // 도감 책 위에서 말풍선과 겹치지 않는 건너뛰기 자리
+    private static readonly Vector2 DexSkipPosition = new Vector2(624f, -462f);
+
     // 말풍선이 까딱이는 주기와 손 시범의 주기
     private const float NudgeSeconds = 1.2f;
     private const float TapSeconds = 0.9f;
@@ -54,6 +58,7 @@ public sealed class TutorialView : MonoBehaviour, IDialogueUI
     [SerializeField] private GameRunner _runner;
     [SerializeField] private TableView _table;
     [SerializeField] private SaleResultView _saleResult;
+    [SerializeField] private DexView _dex;
     [SerializeField] private RectTransform _keepZone;
     [SerializeField] private RectTransform _sellZone;
 
@@ -81,6 +86,8 @@ public sealed class TutorialView : MonoBehaviour, IDialogueUI
     private Tutorial _tutorial;
     private TutorialTarget _target;
     private Vector2 _balloonSize;
+    private Vector2 _skipPosition;
+    private int _siblingIndex;
     private int _step;
     private bool _isClicked;
     private bool _isStopping;
@@ -96,10 +103,16 @@ public sealed class TutorialView : MonoBehaviour, IDialogueUI
 
     private bool IsFirstPack => _target != null && _tutorial == Tutorial.FirstPack;
 
-    private bool NeedsClick => IsFirstPack && (_step == StartStep || _step == TutorialRules.LastStep);
+    private bool NeedsClick => IsFirstPack && (_step == StartStep || (_step > SettleStep && _step != OpenDexStep));
+
+    private bool IsOnDex => IsFirstPack && _step > OpenDexStep;
 
     private void Awake()
     {
+        // 건너뛰기와 화면 순서의 원래 자리 보관
+        _skipPosition = ((RectTransform)_skipButton.transform).anchoredPosition;
+        _siblingIndex = transform.GetSiblingIndex();
+
         // 숨긴 상태로 시작
         _dimAlpha = _dim.color.a;
         _guide.alpha = 0f;
@@ -176,13 +189,15 @@ public sealed class TutorialView : MonoBehaviour, IDialogueUI
 
     public void Close()
     {
-        // 첫 팩 안내는 끝까지 봤을 때만 완료로 기록
+        // 첫 팩 안내는 끝까지 봤을 때만 완료로 기록하고 펼친 책 덮기
         if (IsFirstPack && !_isStopping)
         {
+            _dex.Close();
             _runner.FinishTutorial(_tutorial);
         }
 
         _target = null;
+        PlaceOnDex();
         _waitSeconds = TipIntervalSeconds;
     }
 
@@ -206,6 +221,7 @@ public sealed class TutorialView : MonoBehaviour, IDialogueUI
         _stepLabel.text = $"{_step} / {TutorialRules.LastStep}";
         _continueLabel.SetActive(NeedsClick);
         _skipButton.gameObject.SetActive(IsFirstPack);
+        PlaceOnDex();
         FitBalloon();
 
         // 새 말풍선은 살짝 커지며 등장
@@ -314,6 +330,11 @@ public sealed class TutorialView : MonoBehaviour, IDialogueUI
             return _isClicked || done > _step;
         }
 
+        if (_step == OpenDexStep)
+        {
+            return _dex.Panel.activeSelf;
+        }
+
         // 정산은 판매 연출이 끝난 뒤 완료
         return done >= _step && !(_step == SettleStep && _saleResult.IsPlaying);
     }
@@ -367,6 +388,18 @@ public sealed class TutorialView : MonoBehaviour, IDialogueUI
     }
 
     // ---- 자리
+
+    private void PlaceOnDex()
+    {
+        // 도감을 설명하는 동안만 펼친 책 바로 위로 올리고, 끝나면 원래 순서로 복귀
+        transform.SetSiblingIndex(_siblingIndex);
+        if (IsOnDex)
+        {
+            transform.SetSiblingIndex(_dex.Panel.transform.GetSiblingIndex());
+        }
+
+        ((RectTransform)_skipButton.transform).anchoredPosition = IsOnDex ? DexSkipPosition : _skipPosition;
+    }
 
     private void Place()
     {
@@ -462,7 +495,7 @@ public sealed class TutorialView : MonoBehaviour, IDialogueUI
     private bool HasHand()
     {
         // 직접 끌기 시작하면 시범 생략
-        return IsFirstPack && !NeedsClick && _step != FreeStep && (_step < FlipStep || _step == SettleStep || _table.StackedCards.Contains(TopCardRect()));
+        return IsFirstPack && !NeedsClick && _step != FreeStep && (_step < FlipStep || _step >= SettleStep || _table.StackedCards.Contains(TopCardRect()));
     }
 
     private void PlaceHand(Rect area)
@@ -478,9 +511,9 @@ public sealed class TutorialView : MonoBehaviour, IDialogueUI
 
         if (!isDragging)
         {
-            // 누르는 시범: 줄의 구매 버튼, 팩, 카드, 판매 버튼 위에서 까딱이기
+            // 누르는 시범: 줄의 구매 버튼, 팩, 카드, 판매 버튼, 도감 위에서 까딱이기
             var spot = _step == BuyStep ? new Vector2(Mathf.Lerp(area.xMin, area.xMax, 0.8f), area.center.y)
-                : _step == OpenStep || _step == SettleStep ? area.center : RectOf(TopCardRect()).center;
+                : _step == OpenStep || _step >= SettleStep ? area.center : RectOf(TopCardRect()).center;
             _handGroup.alpha = 1f;
             _hand.anchoredPosition = spot - new Vector2(0f, Time.time % TapSeconds < TapSeconds / 2f ? 3f * Dot : 0f);
             return;
